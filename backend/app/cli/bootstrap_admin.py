@@ -11,10 +11,6 @@ def bootstrap_super_admin(email: str, password: str, name: str = "Super Administ
     """
     db = get_db()
     normalized_email = email.strip().lower()
-    
-    if len(password) < 8:
-        print("Error: Password must be at least 8 characters long.")
-        sys.exit(1)
         
     hashed = hash_password(password)
     now = datetime.now(timezone.utc)

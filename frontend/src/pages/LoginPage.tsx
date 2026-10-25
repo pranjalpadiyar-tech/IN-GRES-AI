@@ -84,16 +84,16 @@ export const LoginPage: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-ink-primary mb-1">
-                Email Address
+                Email / Username
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-ink-muted absolute left-3 top-3" />
                 <input
-                  type="email"
+                  type="text"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.com"
+                  placeholder="admin or name@example.com"
                   className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-elevated border border-surface-border text-xs sm:text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none focus:border-water/50 transition-colors"
                 />
               </div>
