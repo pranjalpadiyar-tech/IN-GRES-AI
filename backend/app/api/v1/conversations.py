@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 
 from app.core.database import get_db
 from app.api.deps import get_current_user
+from app.models.user import UserRole
 from app.models.conversation import (
     ConversationCreate,
     ConversationUpdate,
@@ -129,8 +130,9 @@ def get_conversation_detail(
     if not conv:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
 
-    # Strict ownership verification
-    if conv["user_id"] != user_id:
+    # Ownership verification (Admins have master access)
+    is_admin = current_user.get("role") in [UserRole.ADMIN.value, UserRole.SUPER_ADMIN.value]
+    if conv["user_id"] != user_id and not is_admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied to this conversation")
 
     # Load messages
@@ -186,7 +188,8 @@ def update_conversation(
     if not conv:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
 
-    if conv["user_id"] != user_id:
+    is_admin = current_user.get("role") in [UserRole.ADMIN.value, UserRole.SUPER_ADMIN.value]
+    if conv["user_id"] != user_id and not is_admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
     update_fields = {"updated_at": datetime.now(timezone.utc)}
@@ -224,7 +227,8 @@ def delete_conversation(
     if not conv:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
 
-    if conv["user_id"] != user_id:
+    is_admin = current_user.get("role") in [UserRole.ADMIN.value, UserRole.SUPER_ADMIN.value]
+    if conv["user_id"] != user_id and not is_admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
     # Delete conversation and all its messages

@@ -88,3 +88,69 @@ def test_conversation_ownership_isolation(client):
     # Must be forbidden!
     assert sneak_resp.status_code == 403
     assert "Access denied" in sneak_resp.json()["detail"]
+
+def test_admin_full_management_powers(client):
+    from datetime import datetime, timezone
+    from app.core.database import db_manager
+    from app.core.security import hash_password
+    from app.models.user import UserRole, UserStatus
+
+    # Provision Admin
+    db = db_manager.db
+    now = datetime.now(timezone.utc)
+    db.users.delete_many({"email": "superadmin@cgwb.gov.in"})
+    db.users.insert_one({
+        "name": "Super Authority",
+        "email": "superadmin@cgwb.gov.in",
+        "hashed_password": hash_password("SuperSecure999!"),
+        "role": UserRole.SUPER_ADMIN.value,
+        "status": UserStatus.ACTIVE.value,
+        "email_verified": True,
+        "created_at": now,
+        "updated_at": now,
+    })
+
+    login_resp = client.post("/api/v1/auth/login", json={
+        "email": "superadmin@cgwb.gov.in",
+        "password": "SuperSecure999!"
+    })
+    token = login_resp.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 1. Admin creates a user
+    create_user_resp = client.post("/api/v1/admin/users", json={
+        "name": "Hydrologist Test",
+        "email": "hydrotest@cgwb.gov.in",
+        "password": "Password123!",
+        "role": "RESEARCHER"
+    }, headers=headers)
+    assert create_user_resp.status_code == 200
+    created_id = create_user_resp.json()["id"]
+
+    # 2. Admin creates a groundwater observation station
+    create_station_resp = client.post("/api/v1/admin/groundwater/stations", json={
+        "station_code": "CGWB-TEST-99",
+        "station_name": "Test Aquifer Borewell",
+        "state": "Madhya Pradesh",
+        "district": "Indore",
+        "latitude": 22.7196,
+        "longitude": 75.8577,
+        "pre_monsoon_mbgl": 14.2,
+        "post_monsoon_mbgl": 8.1,
+        "fluctuation_mbgl": 6.1,
+        "stage_of_extraction_pct": 105.4,
+        "category": "OVER_EXPLOITED",
+        "year": 2024
+    }, headers=headers)
+    assert create_station_resp.status_code == 200
+    station_id = create_station_resp.json()["station_id"]
+
+    # 3. Admin deletes station
+    del_station_resp = client.delete(f"/api/v1/admin/groundwater/stations/{station_id}", headers=headers)
+    assert del_station_resp.status_code == 200
+
+    # 4. Admin deletes created user
+    del_user_resp = client.delete(f"/api/v1/admin/users/{created_id}", headers=headers)
+    assert del_user_resp.status_code == 200
+    assert "completely removed" in del_user_resp.json()["message"]
+

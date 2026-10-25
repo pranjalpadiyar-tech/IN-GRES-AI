@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 
 from app.core.database import get_db
 from app.api.deps import get_current_user
+from app.models.user import UserRole
 from app.models.document import (
     DocumentResponse,
     DocumentStatus,
@@ -154,7 +155,8 @@ def get_document(
     if not doc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
         
-    if doc["user_id"] != user_id:
+    is_admin = current_user.get("role") in [UserRole.ADMIN.value, UserRole.SUPER_ADMIN.value]
+    if doc["user_id"] != user_id and not is_admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
     return DocumentResponse(
@@ -182,8 +184,12 @@ def summarize_document(
     except Exception:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid document ID")
 
-    if not doc or doc["user_id"] != user_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found or access denied")
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+        
+    is_admin = current_user.get("role") in [UserRole.ADMIN.value, UserRole.SUPER_ADMIN.value]
+    if doc["user_id"] != user_id and not is_admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
     chunks = list(db.document_chunks.find({"document_id": document_id}).sort("chunk_index", 1))
     full_text = " ".join([c["text"] for c in chunks])

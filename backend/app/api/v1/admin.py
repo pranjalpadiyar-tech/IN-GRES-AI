@@ -509,3 +509,160 @@ async def test_ai_connection():
         "sample_answer_preview": answer[:150] + "...",
         "citations_found": len(citations),
     }
+
+class AdminCreateUserRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+    role: UserRole = UserRole.USER
+    organization: Optional[str] = None
+    preferred_language: str = "en"
+
+class GroundwaterStationCreateRequest(BaseModel):
+    station_code: str
+    station_name: str
+    state: str
+    district: str
+    latitude: float
+    longitude: float
+    basin: str = "Ganga Basin"
+    pre_monsoon_mbgl: float
+    post_monsoon_mbgl: float
+    fluctuation_mbgl: float
+    stage_of_extraction_pct: float
+    category: str = "SAFE"
+    year: int = 2024
+
+@router.post("/users", response_model=UserResponse)
+def admin_create_user(
+    req: AdminCreateUserRequest,
+    current_admin: dict = Depends(require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)),
+    db = Depends(get_db)
+):
+    from app.core.security import hash_password
+    normalized_email = req.email.strip().lower()
+    if db.users.find_one({"email": normalized_email}):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered.")
+        
+    now = datetime.now(timezone.utc)
+    user_doc = {
+        "name": req.name.strip(),
+        "email": normalized_email,
+        "hashed_password": hash_password(req.password),
+        "role": req.role.value,
+        "status": UserStatus.ACTIVE.value,
+        "preferred_language": req.preferred_language,
+        "organization": req.organization,
+        "email_verified": True,
+        "created_at": now,
+        "updated_at": now,
+        "last_login": None,
+    }
+    res = db.users.insert_one(user_doc)
+    user_id = str(res.inserted_id)
+
+    log_audit_event(
+        db,
+        action="ADMIN_CREATE_USER",
+        resource_type="USER",
+        resource_id=user_id,
+        user=current_admin,
+        details={"created_email": normalized_email, "role": req.role.value},
+    )
+
+    return UserResponse(
+        id=user_id,
+        name=user_doc["name"],
+        email=user_doc["email"],
+        role=UserRole(user_doc["role"]),
+        status=UserStatus(user_doc["status"]),
+        preferred_language=user_doc["preferred_language"],
+        organization=user_doc["organization"],
+        created_at=now,
+    )
+
+@router.delete("/users/{user_id}")
+def admin_delete_user(
+    user_id: str,
+    current_admin: dict = Depends(require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)),
+    db = Depends(get_db)
+):
+    try:
+        user = db.users.find_one({"_id": ObjectId(user_id)})
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid user ID")
+
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    if user.get("role") == UserRole.SUPER_ADMIN.value:
+        active_super_admins = db.users.count_documents({"role": UserRole.SUPER_ADMIN.value})
+        if active_super_admins <= 1:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot delete the last Super Admin.")
+
+    # Delete user and their related data
+    db.users.delete_one({"_id": ObjectId(user_id)})
+    db.conversations.delete_many({"user_id": user_id})
+    db.refresh_sessions.delete_many({"user_id": user_id})
+    db.documents.delete_many({"user_id": user_id})
+
+    log_audit_event(
+        db,
+        action="ADMIN_DELETE_USER",
+        resource_type="USER",
+        resource_id=user_id,
+        user=current_admin,
+        details={"deleted_email": user.get("email")},
+    )
+
+    return {"message": f"User {user.get('email')} and associated data completely removed."}
+
+@router.delete("/documents/{document_id}")
+def admin_delete_document(
+    document_id: str,
+    current_admin: dict = Depends(require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)),
+    db = Depends(get_db)
+):
+    try:
+        doc = db.documents.find_one({"_id": ObjectId(document_id)})
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid document ID")
+
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+    db.documents.delete_one({"_id": ObjectId(document_id)})
+    db.document_chunks.delete_many({"document_id": document_id})
+
+    log_audit_event(
+        db,
+        action="ADMIN_DELETE_DOCUMENT",
+        resource_type="DOCUMENT",
+        resource_id=document_id,
+        user=current_admin,
+    )
+
+    return {"message": "Document and all vector chunks deleted from platform."}
+
+@router.post("/groundwater/stations")
+def admin_create_station(
+    req: GroundwaterStationCreateRequest,
+    current_admin: dict = Depends(require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)),
+    db = Depends(get_db)
+):
+    station_doc = req.model_dump()
+    res = db.groundwater_data.insert_one(station_doc)
+    return {"message": "Station created successfully", "station_id": str(res.inserted_id)}
+
+@router.delete("/groundwater/stations/{station_id}")
+def admin_delete_station(
+    station_id: str,
+    current_admin: dict = Depends(require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)),
+    db = Depends(get_db)
+):
+    try:
+        res = db.groundwater_data.delete_one({"_id": ObjectId(station_id)})
+    except Exception:
+        res = db.groundwater_data.delete_one({"station_code": station_id})
+    return {"message": "Station removed successfully", "deleted": res.deleted_count}
+

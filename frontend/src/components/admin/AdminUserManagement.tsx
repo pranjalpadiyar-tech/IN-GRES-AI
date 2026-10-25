@@ -10,6 +10,8 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
+  UserPlus,
+  Trash2,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { User, UserRole, UserStatus } from '../../types';
@@ -26,8 +28,16 @@ export const AdminUserManagement: React.FC = () => {
 
   // Modal states
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [actionType, setActionType] = useState<'suspend' | 'activate' | 'role' | 'revoke' | null>(null);
+  const [actionType, setActionType] = useState<'suspend' | 'activate' | 'role' | 'revoke' | 'delete' | null>(null);
   const [targetRole, setTargetRole] = useState<UserRole>('USER');
+
+  // New User Creation Modal
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newUserName, setNewUserName] = useState('');
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [newUserRole, setNewUserRole] = useState<UserRole>('USER');
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     fetchUsers();
@@ -51,6 +61,33 @@ export const AdminUserManagement: React.FC = () => {
     }
   };
 
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newUserName.trim() || !newUserEmail.trim() || !newUserPassword) {
+      alert('Please fill in all fields.');
+      return;
+    }
+    setCreating(true);
+    try {
+      await api.post('/admin/users', {
+        name: newUserName.trim(),
+        email: newUserEmail.trim(),
+        password: newUserPassword,
+        role: newUserRole,
+      });
+      setShowCreateModal(false);
+      setNewUserName('');
+      setNewUserEmail('');
+      setNewUserPassword('');
+      await fetchUsers();
+      alert('User created successfully!');
+    } catch (err: any) {
+      alert(err.response?.data?.detail || 'Failed to create user');
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const handleExecuteAction = async () => {
     if (!selectedUser || !actionType) return;
 
@@ -63,6 +100,8 @@ export const AdminUserManagement: React.FC = () => {
         await api.patch(`/admin/users/${selectedUser.id}/role`, { role: targetRole });
       } else if (actionType === 'revoke') {
         await api.delete(`/admin/users/${selectedUser.id}/sessions`);
+      } else if (actionType === 'delete') {
+        await api.delete(`/admin/users/${selectedUser.id}`);
       }
       await fetchUsers();
       closeModal();
@@ -123,6 +162,14 @@ export const AdminUserManagement: React.FC = () => {
             <option value="SUSPENDED">SUSPENDED</option>
             <option value="DEACTIVATED">DEACTIVATED</option>
           </select>
+
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="px-3 py-1.5 rounded-lg bg-water text-background hover:bg-water/90 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm ml-2"
+          >
+            <UserPlus className="w-3.5 h-3.5" />
+            <span>Add User</span>
+          </button>
         </div>
       </div>
 
@@ -228,6 +275,17 @@ export const AdminUserManagement: React.FC = () => {
                     >
                       Revoke
                     </button>
+
+                    <button
+                      onClick={() => {
+                        setSelectedUser(u);
+                        setActionType('delete');
+                      }}
+                      className="px-2 py-1 rounded hover:bg-status-error/15 text-status-error/80 hover:text-status-error text-[11px] transition-colors"
+                      title="Permanently delete user and records"
+                    >
+                      Delete
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -303,6 +361,15 @@ export const AdminUserManagement: React.FC = () => {
               <p className="text-xs text-ink-muted">
                 Reactivate account for <strong>{selectedUser.name}</strong> ({selectedUser.email})?
               </p>
+            ) : actionType === 'delete' ? (
+              <div className="space-y-2">
+                <p className="text-xs text-status-error font-medium">
+                  Warning: This action is permanent!
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Are you sure you want to permanently delete <strong>{selectedUser.name}</strong> ({selectedUser.email}) and all their associated chats, sessions, and uploaded documents?
+                </p>
+              </div>
             ) : (
               <p className="text-xs text-ink-muted">
                 Revoke all active browser and refresh sessions for <strong>{selectedUser.name}</strong>?
@@ -318,11 +385,104 @@ export const AdminUserManagement: React.FC = () => {
               </button>
               <button
                 onClick={handleExecuteAction}
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-water text-background hover:bg-water/90 transition-colors"
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                  actionType === 'delete' || actionType === 'suspend'
+                    ? 'bg-status-error text-white hover:bg-status-error/90'
+                    : 'bg-water text-background hover:bg-water/90'
+                }`}
               >
                 Confirm
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create User Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-surface-elevated border border-surface-border rounded-2xl max-w-md w-full p-5 shadow-2xl animate-fade-in space-y-4">
+            <div className="flex items-center justify-between border-b border-surface-border pb-3">
+              <h3 className="font-semibold text-sm text-ink-primary flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-water" />
+                <span>Create New User Account</span>
+              </h3>
+              <button
+                onClick={() => setShowCreateModal(false)}
+                className="text-ink-muted hover:text-ink-primary text-xs"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateUser} className="space-y-3">
+              <div>
+                <label className="text-xs text-ink-muted block mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={newUserName}
+                  onChange={(e) => setNewUserName(e.target.value)}
+                  placeholder="e.g. Dr. Rajesh Verma"
+                  className="w-full px-3 py-2 rounded-lg bg-surface border border-surface-border text-ink-primary text-xs focus:outline-none focus:border-water/40"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-ink-muted block mb-1">Email / Username</label>
+                <input
+                  type="text"
+                  required
+                  value={newUserEmail}
+                  onChange={(e) => setNewUserEmail(e.target.value)}
+                  placeholder="e.g. rajesh@cgwb.gov.in"
+                  className="w-full px-3 py-2 rounded-lg bg-surface border border-surface-border text-ink-primary text-xs focus:outline-none focus:border-water/40"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-ink-muted block mb-1">Temporary Password</label>
+                <input
+                  type="password"
+                  required
+                  value={newUserPassword}
+                  onChange={(e) => setNewUserPassword(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                  className="w-full px-3 py-2 rounded-lg bg-surface border border-surface-border text-ink-primary text-xs focus:outline-none focus:border-water/40"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-ink-muted block mb-1">System Role</label>
+                <select
+                  value={newUserRole}
+                  onChange={(e) => setNewUserRole(e.target.value as UserRole)}
+                  className="w-full px-3 py-2 rounded-lg bg-surface border border-surface-border text-ink-primary text-xs focus:outline-none"
+                >
+                  <option value="USER">USER (Standard Citizen / Farmer / Student)</option>
+                  <option value="RESEARCHER">RESEARCHER (Hydrologist / Scientist)</option>
+                  <option value="ADMIN">ADMIN (Operations & Content Manager)</option>
+                  <option value="SUPER_ADMIN">SUPER_ADMIN (Full Platform Authority)</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-surface-border">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="px-3 py-1.5 text-xs text-ink-secondary hover:text-ink-primary transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-water text-background hover:bg-water/90 transition-colors disabled:opacity-50"
+                >
+                  {creating ? 'Creating...' : 'Create Account'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
