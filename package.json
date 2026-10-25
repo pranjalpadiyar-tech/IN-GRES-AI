@@ -1,0 +1,9 @@
+{
+  "name": "in-gres-ai-root",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "start": "powershell -ExecutionPolicy Bypass -File .\\start.ps1",
+    "dev": "powershell -ExecutionPolicy Bypass -File .\\start.ps1"
+  }
+}
