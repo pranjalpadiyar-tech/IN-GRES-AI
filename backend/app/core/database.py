@@ -1,0 +1,88 @@
+from pymongo import MongoClient, ASCENDING, DESCENDING
+from pymongo.database import Database
+from app.core.config import settings
+import logging
+
+logger = logging.getLogger(__name__)
+
+class DatabaseManager:
+    client: MongoClient = None
+    db: Database = None
+
+    def connect(self):
+        try:
+            self.client = MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=5000)
+            self.db = self.client[settings.MONGODB_DB_NAME]
+            # Verify connectivity
+            self.client.admin.command('ping')
+            logger.info(f"Connected to MongoDB database: {settings.MONGODB_DB_NAME}")
+            self.ensure_indexes()
+        except Exception as e:
+            logger.error(f"Failed to connect to MongoDB: {e}")
+            raise e
+
+    def close(self):
+        if self.client:
+            self.client.close()
+            logger.info("Closed MongoDB connection.")
+
+    def ensure_indexes(self):
+        """Create required indexes for fast queries and uniqueness constraints."""
+        db = self.db
+        try:
+            # Users
+            db.users.create_index([("email", ASCENDING)], unique=True)
+            db.users.create_index([("role", ASCENDING)])
+            db.users.create_index([("status", ASCENDING)])
+
+            # Roles
+            db.roles.create_index([("name", ASCENDING)], unique=True)
+
+            # Refresh sessions
+            db.refresh_sessions.create_index([("token_hash", ASCENDING)], unique=True)
+            db.refresh_sessions.create_index([("user_id", ASCENDING)])
+            db.refresh_sessions.create_index([("expires_at", ASCENDING)], expireAfterSeconds=0)
+
+            # Password reset tokens
+            db.password_reset_tokens.create_index([("token_hash", ASCENDING)], unique=True)
+            db.password_reset_tokens.create_index([("user_id", ASCENDING)])
+
+            # OAuth Accounts
+            db.oauth_accounts.create_index([("provider", ASCENDING), ("provider_user_id", ASCENDING)], unique=True)
+            db.oauth_accounts.create_index([("user_id", ASCENDING)])
+
+            # Conversations
+            db.conversations.create_index([("user_id", ASCENDING), ("updated_at", DESCENDING)])
+            db.conversations.create_index([("pinned", ASCENDING)])
+
+            # Messages
+            db.messages.create_index([("conversation_id", ASCENDING), ("created_at", ASCENDING)])
+
+            # Documents & Chunks
+            db.documents.create_index([("user_id", ASCENDING)])
+            db.documents.create_index([("status", ASCENDING)])
+            db.document_chunks.create_index([("document_id", ASCENDING), ("chunk_index", ASCENDING)])
+
+            # Groundwater data
+            db.groundwater_data.create_index([("state", ASCENDING), ("district", ASCENDING)])
+            db.groundwater_data.create_index([("station_code", ASCENDING)])
+            db.groundwater_data.create_index([("year", ASCENDING)])
+
+            # Audit logs
+            db.audit_logs.create_index([("timestamp", DESCENDING)])
+            db.audit_logs.create_index([("user_id", ASCENDING)])
+            db.audit_logs.create_index([("action", ASCENDING)])
+
+            # System settings
+            db.system_settings.create_index([("key", ASCENDING)], unique=True)
+
+            logger.info("All MongoDB indexes ensured successfully.")
+        except Exception as e:
+            logger.warning(f"Error ensuring MongoDB indexes: {e}")
+
+db_manager = DatabaseManager()
+
+def get_db() -> Database:
+    if db_manager.db is None:
+        db_manager.connect()
+    return db_manager.db
