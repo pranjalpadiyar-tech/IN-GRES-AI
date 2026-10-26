@@ -15,6 +15,8 @@ class GroundwaterObservation(BaseModel):
     station_name: str
     state: str
     district: str
+    city: Optional[str] = None
+    area: Optional[str] = None
     latitude: float
     longitude: float
     basin: str

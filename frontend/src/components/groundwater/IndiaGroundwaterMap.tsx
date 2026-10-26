@@ -13,6 +13,7 @@ import {
   Settings,
   X,
   Compass,
+  Search,
 } from 'lucide-react';
 import { api } from '../../services/api';
 
@@ -22,6 +23,8 @@ interface Station {
   station_name: string;
   state: string;
   district: string;
+  city?: string;
+  area?: string;
   latitude: number;
   longitude: number;
   pre_monsoon_mbgl: number;
@@ -86,14 +89,18 @@ export const IndiaGroundwaterMap: React.FC = () => {
 
   const [stations, setStations] = useState<Station[]>([]);
   const [selectedState, setSelectedState] = useState<string>('All');
+  const [selectedCity, setSelectedCity] = useState<string>('All');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [areaSearch, setAreaSearch] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [activeStation, setActiveStation] = useState<Station | null>(null);
 
-  // Map Provider & API Key State (loaded from env or localStorage)
-  const defaultProvider = (localStorage.getItem('ingres_map_provider') as MapProvider) ||
+  // Map Provider & API Key State
+  const defaultProvider =
+    (localStorage.getItem('ingres_map_provider') as MapProvider) ||
     ((import.meta.env.VITE_MAP_PROVIDER as MapProvider) || 'carto');
-  const defaultApiKey = localStorage.getItem('ingres_map_api_key') ||
+  const defaultApiKey =
+    localStorage.getItem('ingres_map_api_key') ||
     (import.meta.env.VITE_MAP_API_KEY as string) ||
     (import.meta.env.VITE_MAPBOX_TOKEN as string) ||
     '';
@@ -107,7 +114,7 @@ export const IndiaGroundwaterMap: React.FC = () => {
   const [inputKey, setInputKey] = useState<string>(defaultApiKey);
   const [keySavedMessage, setKeySavedMessage] = useState<boolean>(false);
 
-  // Helper to build tile layer based on provider, theme, and API key
+  // Helper to build tile layer
   const createTileLayer = (prov: MapProvider, th: MapTheme, key: string): L.TileLayer => {
     switch (prov) {
       case 'mapbox': {
@@ -128,7 +135,6 @@ export const IndiaGroundwaterMap: React.FC = () => {
             }
           );
         }
-        // Fallback to CartoDB if no key provided
         break;
       }
       case 'maptiler': {
@@ -183,7 +189,6 @@ export const IndiaGroundwaterMap: React.FC = () => {
       }
     }
 
-    // Default fallback
     return L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
       attribution: '&copy; CARTO &copy; OpenStreetMap',
       subdomains: 'abcd',
@@ -244,17 +249,27 @@ export const IndiaGroundwaterMap: React.FC = () => {
     }
   };
 
-  // Update markers when filters change
+  // Filter logic
+  const filtered = stations.filter((s) => {
+    const matchState =
+      selectedState === 'All' || s.state.toLowerCase() === selectedState.toLowerCase();
+    const cityVal = s.city || s.district;
+    const matchCity =
+      selectedCity === 'All' || cityVal.toLowerCase() === selectedCity.toLowerCase();
+    const matchCategory = selectedCategory === 'All' || s.category === selectedCategory;
+    const matchArea =
+      !areaSearch.trim() ||
+      (s.area || '').toLowerCase().includes(areaSearch.toLowerCase()) ||
+      s.station_name.toLowerCase().includes(areaSearch.toLowerCase()) ||
+      cityVal.toLowerCase().includes(areaSearch.toLowerCase());
+    return matchState && matchCity && matchCategory && matchArea;
+  });
+
+  // Update markers on map
   useEffect(() => {
     if (!mapInstanceRef.current || !markersLayerRef.current) return;
 
     markersLayerRef.current.clearLayers();
-
-    const filtered = stations.filter((s) => {
-      const matchState = selectedState === 'All' || s.state.toLowerCase() === selectedState.toLowerCase();
-      const matchCategory = selectedCategory === 'All' || s.category === selectedCategory;
-      return matchState && matchCategory;
-    });
 
     const getCategoryColor = (cat: string) => {
       switch (cat) {
@@ -266,6 +281,8 @@ export const IndiaGroundwaterMap: React.FC = () => {
           return '#F2994A';
         case 'OVER_EXPLOITED':
           return '#EF7777';
+        case 'SALINE':
+          return '#B27EE8';
         default:
           return '#65D8E8';
       }
@@ -282,10 +299,14 @@ export const IndiaGroundwaterMap: React.FC = () => {
         fillOpacity: 0.85,
       });
 
+      const cityName = st.city || st.district;
+      const areaName = st.area || st.station_name;
+
       marker.bindTooltip(
-        `<div style="font-family: Inter, sans-serif; font-size: 11px;">
-          <strong>${st.station_name}</strong><br/>
-          <span style="color: ${color}">${st.category}</span> (${st.stage_of_extraction_pct}%)
+        `<div style="font-family: Inter, sans-serif; font-size: 11px; line-height: 1.4;">
+          <strong style="color: #F3F3EC;">${areaName}</strong><br/>
+          <span style="color: #9B9B9B;">${cityName}, ${st.state}</span><br/>
+          <span style="color: ${color}; font-weight: 600;">${st.category}</span> (${st.stage_of_extraction_pct}%)
         </div>`,
         { direction: 'top', offset: [0, -6] }
       );
@@ -296,7 +317,18 @@ export const IndiaGroundwaterMap: React.FC = () => {
 
       marker.addTo(markersLayerRef.current!);
     });
-  }, [stations, selectedState, selectedCategory]);
+
+    // If filtered to a specific single city or small group, auto pan
+    if (selectedCity !== 'All' && filtered.length > 0) {
+      mapInstanceRef.current.flyTo([filtered[0].latitude, filtered[0].longitude], 10, {
+        duration: 1.2,
+      });
+    } else if (selectedState !== 'All' && filtered.length > 0) {
+      mapInstanceRef.current.flyTo([filtered[0].latitude, filtered[0].longitude], 7, {
+        duration: 1.2,
+      });
+    }
+  }, [filtered, selectedState, selectedCity, selectedCategory]);
 
   const handleSaveApiKey = () => {
     const cleanKey = inputKey.trim();
@@ -318,59 +350,121 @@ export const IndiaGroundwaterMap: React.FC = () => {
   };
 
   const uniqueStates = Array.from(new Set(stations.map((s) => s.state))).sort();
+
+  // Dynamic city list based on selected state
+  const availableCities = Array.from(
+    new Set(
+      stations
+        .filter(
+          (s) =>
+            selectedState === 'All' || s.state.toLowerCase() === selectedState.toLowerCase()
+        )
+        .map((s) => s.city || s.district)
+    )
+  ).sort();
+
   const currentProviderConfig = PROVIDERS[provider];
 
   return (
-    <div className="relative w-full h-[calc(100vh-3.5rem)] flex flex-col md:flex-row bg-background overflow-hidden animate-fade-in">
-      {/* Top Controls Overlay */}
+    <div className="relative w-full h-[calc(100vh-3.5rem)] flex flex-col md:flex-row bg-[#080909] overflow-hidden animate-fade-in">
+      {/* Top Filter Overlay */}
       <div className="absolute top-4 left-4 z-20 flex flex-wrap items-center gap-2 max-w-[calc(100vw-2rem)]">
-        {/* Filter Pill */}
-        <div className="flex flex-wrap items-center gap-2 bg-surface/90 backdrop-blur-md border border-surface-border p-2 rounded-2xl shadow-xl">
-          <div className="flex items-center gap-1.5 text-xs text-ink-muted pl-1">
-            <Filter className="w-3.5 h-3.5 text-water" />
-            <span className="font-semibold text-ink-primary hidden sm:inline">Filters:</span>
+        <div className="flex flex-wrap items-center gap-2 bg-[#111312]/90 backdrop-blur-md border border-white/10 p-2.5 rounded-2xl shadow-2xl">
+          <div className="flex items-center gap-1.5 text-xs text-[#9b9b9b] pl-1">
+            <Filter className="w-3.5 h-3.5 text-[#65d8e8]" />
+            <span className="font-semibold text-[#f3f3ec] hidden sm:inline">Filters:</span>
           </div>
 
+          {/* State Selector */}
           <select
             value={selectedState}
-            onChange={(e) => setSelectedState(e.target.value)}
-            className="px-2 py-1 rounded-lg bg-surface-elevated border border-surface-border text-ink-primary text-xs focus:outline-none"
+            onChange={(e) => {
+              setSelectedState(e.target.value);
+              setSelectedCity('All');
+            }}
+            className="px-2.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-[#f3f3ec] text-xs focus:outline-none focus:border-[#65d8e8]/50"
           >
-            <option value="All">All States ({stations.length} stations)</option>
+            <option value="All" className="bg-[#111312]">
+              All States & UTs ({uniqueStates.length})
+            </option>
             {uniqueStates.map((st) => (
-              <option key={st} value={st}>
+              <option key={st} value={st} className="bg-[#111312]">
                 {st}
               </option>
             ))}
           </select>
 
+          {/* City Selector */}
+          <select
+            value={selectedCity}
+            onChange={(e) => setSelectedCity(e.target.value)}
+            className="px-2.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-[#f3f3ec] text-xs focus:outline-none focus:border-[#65d8e8]/50"
+          >
+            <option value="All" className="bg-[#111312]">
+              All Cities ({availableCities.length})
+            </option>
+            {availableCities.map((city) => (
+              <option key={city} value={city} className="bg-[#111312]">
+                {city}
+              </option>
+            ))}
+          </select>
+
+          {/* Category Selector */}
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="px-2 py-1 rounded-lg bg-surface-elevated border border-surface-border text-ink-primary text-xs focus:outline-none"
+            className="px-2.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-[#f3f3ec] text-xs focus:outline-none focus:border-[#65d8e8]/50"
           >
-            <option value="All">All Categories</option>
-            <option value="SAFE">Safe (under 70%)</option>
-            <option value="SEMI_CRITICAL">Semi-Critical (70-90%)</option>
-            <option value="CRITICAL">Critical (90-100%)</option>
-            <option value="OVER_EXPLOITED">Over-Exploited (over 100%)</option>
+            <option value="All" className="bg-[#111312]">
+              All Categories
+            </option>
+            <option value="SAFE" className="bg-[#111312]">
+              Safe (&lt;70%)
+            </option>
+            <option value="SEMI_CRITICAL" className="bg-[#111312]">
+              Semi-Critical (70-90%)
+            </option>
+            <option value="CRITICAL" className="bg-[#111312]">
+              Critical (90-100%)
+            </option>
+            <option value="OVER_EXPLOITED" className="bg-[#111312]">
+              Over-Exploited (&gt;100%)
+            </option>
+            <option value="SALINE" className="bg-[#111312]">
+              Saline Affected
+            </option>
           </select>
+
+          {/* Area Search Input */}
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-[#616162] absolute left-2.5 top-2.5" />
+            <input
+              type="text"
+              placeholder="Search area/aquifer..."
+              value={areaSearch}
+              onChange={(e) => setAreaSearch(e.target.value)}
+              className="pl-8 pr-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-[#f3f3ec] text-xs placeholder:text-[#616162] focus:outline-none focus:border-[#65d8e8]/50 w-36 sm:w-44"
+            />
+          </div>
         </div>
 
-        {/* Map Layers & API Key Trigger Button */}
+        {/* Basemap & API Key Button */}
         <button
           onClick={() => setShowKeyModal(true)}
-          className="flex items-center gap-2 bg-surface/90 hover:bg-surface backdrop-blur-md border border-surface-border px-3 py-2 rounded-2xl shadow-xl text-xs font-medium text-ink-primary hover:border-water/40 transition-colors"
+          className="flex items-center gap-2 bg-[#111312]/90 hover:bg-[#111312] backdrop-blur-md border border-white/10 px-3.5 py-2.5 rounded-2xl shadow-2xl text-xs font-medium text-[#f3f3ec] hover:border-[#65d8e8]/40 transition-colors"
         >
-          <Key className="w-3.5 h-3.5 text-water" />
-          <span className="hidden sm:inline">Basemap & API Key</span>
-          <span className="sm:hidden">Map Key</span>
+          <Key className="w-3.5 h-3.5 text-[#65d8e8]" />
+          <span className="hidden sm:inline">Basemap & Key</span>
           {currentProviderConfig.requiresKey && apiKey ? (
-            <span className="w-2 h-2 rounded-full bg-status-success animate-pulse" title="Custom API Key Active" />
+            <span
+              className="w-2 h-2 rounded-full bg-status-success animate-pulse"
+              title="Custom API Key Active"
+            />
           ) : currentProviderConfig.requiresKey ? (
             <span className="w-2 h-2 rounded-full bg-status-warning" title="API Key Required" />
           ) : (
-            <span className="w-2 h-2 rounded-full bg-water/60" title="Public Basemap Active" />
+            <span className="w-2 h-2 rounded-full bg-[#65d8e8]/60" title="Free Basemap" />
           )}
         </button>
       </div>
@@ -378,83 +472,120 @@ export const IndiaGroundwaterMap: React.FC = () => {
       {/* Map Canvas */}
       <div ref={mapContainerRef} className="flex-1 w-full h-full z-10" />
 
-      {/* Selected Station Detail Sidebar / Card */}
+      {/* Station Detail Card / Sidebar */}
       {activeStation && (
-        <div className="w-full md:w-80 border-t md:border-t-0 md:border-l border-surface-border bg-surface p-5 z-20 overflow-y-auto shrink-0 shadow-2xl animate-fade-in">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-water shrink-0" />
-              <h3 className="font-bold text-sm text-ink-primary leading-tight">
-                {activeStation.station_name}
-              </h3>
+        <div className="w-full md:w-84 border-t md:border-t-0 md:border-l border-white/10 bg-[#111312]/95 backdrop-blur-xl p-5 z-20 overflow-y-auto shrink-0 shadow-2xl animate-fade-in flex flex-col justify-between">
+          <div>
+            <div className="flex items-start justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-[#65d8e8]/10 text-[#65d8e8]">
+                  <MapPin className="w-4 h-4 shrink-0" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-[#f3f3ec] leading-tight">
+                    {activeStation.area || activeStation.station_name}
+                  </h3>
+                  <p className="text-xs text-[#9b9b9b]">
+                    {activeStation.city || activeStation.district}, {activeStation.state}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setActiveStation(null)}
+                className="text-xs text-[#616162] hover:text-[#e0e0d7] p-1"
+              >
+                ✕
+              </button>
             </div>
-            <button
-              onClick={() => setActiveStation(null)}
-              className="text-xs text-ink-muted hover:text-ink-primary p-1"
-            >
-              ✕
-            </button>
+
+            <div className="mt-4 space-y-3 text-xs">
+              <div className="flex justify-between border-b border-white/5 pb-1.5">
+                <span className="text-[#9b9b9b]">Station Code:</span>
+                <span className="font-mono text-[#f3f3ec] font-semibold">
+                  {activeStation.station_code}
+                </span>
+              </div>
+              <div className="flex justify-between border-b border-white/5 pb-1.5">
+                <span className="text-[#9b9b9b]">City / District:</span>
+                <span className="text-[#f3f3ec] font-medium">
+                  {activeStation.city || activeStation.district}
+                </span>
+              </div>
+              <div className="flex justify-between border-b border-white/5 pb-1.5">
+                <span className="text-[#9b9b9b]">State / UT:</span>
+                <span className="text-[#f3f3ec] font-medium">{activeStation.state}</span>
+              </div>
+              <div className="flex justify-between border-b border-white/5 pb-1.5">
+                <span className="text-[#9b9b9b]">River Basin:</span>
+                <span className="text-[#f3f3ec]">{activeStation.basin}</span>
+              </div>
+              <div className="flex justify-between border-b border-white/5 pb-1.5">
+                <span className="text-[#9b9b9b]">Category:</span>
+                <span
+                  className={`font-semibold px-2 py-0.5 rounded text-[10px] ${
+                    activeStation.category === 'SAFE'
+                      ? 'bg-status-success/15 text-status-success'
+                      : activeStation.category === 'OVER_EXPLOITED'
+                      ? 'bg-status-error/15 text-status-error'
+                      : activeStation.category === 'SALINE'
+                      ? 'bg-purple-900/40 text-purple-300'
+                      : 'bg-status-warning/15 text-status-warning'
+                  }`}
+                >
+                  {activeStation.category}
+                </span>
+              </div>
+              <div className="flex justify-between border-b border-white/5 pb-1.5">
+                <span className="text-[#9b9b9b]">Extraction Stage:</span>
+                <span
+                  className={`font-mono font-bold ${
+                    activeStation.stage_of_extraction_pct > 100
+                      ? 'text-status-error'
+                      : activeStation.stage_of_extraction_pct > 70
+                      ? 'text-status-warning'
+                      : 'text-status-success'
+                  }`}
+                >
+                  {activeStation.stage_of_extraction_pct}%
+                </span>
+              </div>
+              <div className="flex justify-between border-b border-white/5 pb-1.5">
+                <span className="text-[#9b9b9b]">Pre-Monsoon Depth:</span>
+                <span className="font-mono text-[#65d8e8] font-semibold">
+                  {activeStation.pre_monsoon_mbgl} mbgl
+                </span>
+              </div>
+              <div className="flex justify-between border-b border-white/5 pb-1.5">
+                <span className="text-[#9b9b9b]">Post-Monsoon Depth:</span>
+                <span className="font-mono text-[#f3f3ec] font-semibold">
+                  {activeStation.post_monsoon_mbgl} mbgl
+                </span>
+              </div>
+              <div className="flex justify-between border-b border-white/5 pb-1.5">
+                <span className="text-[#9b9b9b]">Recharge Rise:</span>
+                <span className="font-mono text-status-success font-semibold">
+                  +{activeStation.fluctuation_mbgl} m
+                </span>
+              </div>
+              <div className="flex justify-between border-b border-white/5 pb-1.5">
+                <span className="text-[#9b9b9b]">GPS Coordinates:</span>
+                <span className="font-mono text-[#9b9b9b] text-[11px]">
+                  {activeStation.latitude.toFixed(4)}°N, {activeStation.longitude.toFixed(4)}°E
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="mt-4 space-y-3 text-xs">
-            <div className="flex justify-between border-b border-surface-border pb-1.5">
-              <span className="text-ink-muted">Station Code:</span>
-              <span className="font-mono text-ink-primary">{activeStation.station_code}</span>
-            </div>
-            <div className="flex justify-between border-b border-surface-border pb-1.5">
-              <span className="text-ink-muted">State & District:</span>
-              <span className="text-ink-primary font-medium">
-                {activeStation.district}, {activeStation.state}
-              </span>
-            </div>
-            <div className="flex justify-between border-b border-surface-border pb-1.5">
-              <span className="text-ink-muted">River Basin:</span>
-              <span className="text-ink-primary">{activeStation.basin}</span>
-            </div>
-            <div className="flex justify-between border-b border-surface-border pb-1.5">
-              <span className="text-ink-muted">Category:</span>
-              <span
-                className={`font-semibold px-2 py-0.5 rounded text-[10px] ${
-                  activeStation.category === 'SAFE'
-                    ? 'bg-status-success/15 text-status-success'
-                    : activeStation.category === 'OVER_EXPLOITED'
-                    ? 'bg-status-error/15 text-status-error'
-                    : 'bg-status-warning/15 text-status-warning'
-                }`}
-              >
-                {activeStation.category}
-              </span>
-            </div>
-            <div className="flex justify-between border-b border-surface-border pb-1.5">
-              <span className="text-ink-muted">Extraction Stage:</span>
-              <span className="font-bold text-ink-primary">
-                {activeStation.stage_of_extraction_pct}%
-              </span>
-            </div>
-            <div className="flex justify-between border-b border-surface-border pb-1.5">
-              <span className="text-ink-muted">Pre-Monsoon Depth:</span>
-              <span className="font-mono text-water font-semibold">
-                {activeStation.pre_monsoon_mbgl} mbgl
-              </span>
-            </div>
-            <div className="flex justify-between border-b border-surface-border pb-1.5">
-              <span className="text-ink-muted">Post-Monsoon Depth:</span>
-              <span className="font-mono text-ink-primary font-semibold">
-                {activeStation.post_monsoon_mbgl} mbgl
-              </span>
-            </div>
-            <div className="flex justify-between border-b border-surface-border pb-1.5">
-              <span className="text-ink-muted">Water Level Recharge Rise:</span>
-              <span className="font-mono text-status-success font-semibold">
-                +{activeStation.fluctuation_mbgl} m
-              </span>
-            </div>
-            <div className="flex justify-between border-b border-surface-border pb-1.5">
-              <span className="text-ink-muted">GPS Coordinates:</span>
-              <span className="font-mono text-ink-muted text-[11px]">
-                {activeStation.latitude.toFixed(4)}°N, {activeStation.longitude.toFixed(4)}°E
-              </span>
-            </div>
+          <div className="pt-4 border-t border-white/10">
+            <a
+              href={`/chat?query=Explain%20groundwater%20situation%20in%20${encodeURIComponent(
+                activeStation.city || activeStation.district
+              )}%20${encodeURIComponent(activeStation.state)}`}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-full bg-[#65d8e8] text-[#06181b] font-semibold text-xs transition hover:brightness-110 shadow-md"
+            >
+              <span>Ask AI About This Station</span>
+              <Compass className="w-3.5 h-3.5" />
+            </a>
           </div>
         </div>
       )}
@@ -462,20 +593,24 @@ export const IndiaGroundwaterMap: React.FC = () => {
       {/* Basemap & API Key Modal */}
       {showKeyModal && (
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-surface-elevated border border-surface-border rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 animate-fade-in">
-            <div className="flex items-center justify-between border-b border-surface-border pb-3">
+          <div className="bg-[#111312] border border-white/10 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-fade-in">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-water/10 text-water">
+                <div className="p-1.5 rounded-lg bg-[#65d8e8]/10 text-[#65d8e8]">
                   <Key className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-sm text-ink-primary">GIS Map Provider & API Key</h3>
-                  <p className="text-[11px] text-ink-muted">Configure your high-resolution basemap & token</p>
+                  <h3 className="font-serif font-medium text-base text-[#f3f3ec]">
+                    GIS Basemap & API Key
+                  </h3>
+                  <p className="text-[11px] text-[#9b9b9b]">
+                    Configure Mapbox, MapTiler, or Google Maps
+                  </p>
                 </div>
               </div>
               <button
                 onClick={() => setShowKeyModal(false)}
-                className="text-ink-muted hover:text-ink-primary p-1"
+                className="text-[#616162] hover:text-[#e0e0d7] p-1"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -483,30 +618,39 @@ export const IndiaGroundwaterMap: React.FC = () => {
 
             {/* Provider Selector */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-ink-secondary">Select Map Provider</label>
+              <label className="text-xs font-medium text-[#9b9b9b]">Select Map Provider</label>
               <select
                 value={provider}
                 onChange={(e) => {
                   const newProv = e.target.value as MapProvider;
                   setProvider(newProv);
-                  // Auto-adjust theme if current theme is not supported
                   if (!PROVIDERS[newProv].supportedThemes.includes(theme)) {
                     setTheme(PROVIDERS[newProv].supportedThemes[0]);
                   }
                 }}
-                className="w-full px-3 py-2 rounded-xl bg-surface border border-surface-border text-xs text-ink-primary focus:outline-none focus:border-water/40"
+                className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-[#f3f3ec] focus:outline-none focus:border-[#65d8e8]/40"
               >
-                <option value="carto">CartoDB Dark Matter / Voyager (Free, No Key Needed)</option>
-                <option value="mapbox">Mapbox (Requires Mapbox Access Token)</option>
-                <option value="maptiler">MapTiler (Requires MapTiler Key)</option>
-                <option value="google">Google Maps Platform (Requires API Key)</option>
-                <option value="osm">OpenStreetMap (Standard Free)</option>
+                <option value="carto" className="bg-[#111312]">
+                  CartoDB Dark Matter / Voyager (Free, No Key)
+                </option>
+                <option value="mapbox" className="bg-[#111312]">
+                  Mapbox (Requires Access Token)
+                </option>
+                <option value="maptiler" className="bg-[#111312]">
+                  MapTiler Cloud (Requires API Key)
+                </option>
+                <option value="google" className="bg-[#111312]">
+                  Google Maps Platform (Requires API Key)
+                </option>
+                <option value="osm" className="bg-[#111312]">
+                  OpenStreetMap (Standard Free)
+                </option>
               </select>
             </div>
 
             {/* Theme Selector */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-ink-secondary">Map Visual Theme</label>
+              <label className="text-xs font-medium text-[#9b9b9b]">Map Visual Theme</label>
               <div className="grid grid-cols-2 gap-2">
                 {PROVIDERS[provider].supportedThemes.map((th) => (
                   <button
@@ -514,31 +658,39 @@ export const IndiaGroundwaterMap: React.FC = () => {
                     onClick={() => setTheme(th)}
                     className={`px-3 py-2 rounded-xl text-xs font-medium border text-left capitalize transition-colors flex items-center justify-between ${
                       theme === th
-                        ? 'border-water bg-water/10 text-water'
-                        : 'border-surface-border bg-surface text-ink-secondary hover:text-ink-primary'
+                        ? 'border-[#65d8e8] bg-[#65d8e8]/10 text-[#65d8e8]'
+                        : 'border-white/10 bg-white/[0.02] text-[#9b9b9b] hover:text-[#e0e0d7]'
                     }`}
                   >
-                    <span>{th === 'dark' ? 'Dark Matter' : th === 'satellite' ? 'Satellite Hybrid' : th === 'terrain' ? 'Terrain / Topo' : 'Streets'}</span>
-                    {theme === th && <Check className="w-3.5 h-3.5 text-water" />}
+                    <span>
+                      {th === 'dark'
+                        ? 'Dark Matter'
+                        : th === 'satellite'
+                        ? 'Satellite Hybrid'
+                        : th === 'terrain'
+                        ? 'Terrain / Topo'
+                        : 'Streets'}
+                    </span>
+                    {theme === th && <Check className="w-3.5 h-3.5 text-[#65d8e8]" />}
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* API Key Input Section (if provider requires key) */}
+            {/* API Key Input Section */}
             {currentProviderConfig.requiresKey ? (
-              <div className="space-y-2 pt-2 border-t border-surface-border">
+              <div className="space-y-2 pt-2 border-t border-white/10">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-ink-secondary flex items-center gap-1.5">
+                  <label className="text-xs font-medium text-[#9b9b9b] flex items-center gap-1.5">
                     <span>{provider.toUpperCase()} API Key / Token</span>
-                    <span className="text-[10px] text-water font-mono">*required</span>
+                    <span className="text-[10px] text-[#65d8e8] font-mono">*required</span>
                   </label>
                   {currentProviderConfig.keyUrl && (
                     <a
                       href={currentProviderConfig.keyUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11px] text-water hover:underline flex items-center gap-1"
+                      className="text-[11px] text-[#65d8e8] hover:underline flex items-center gap-1"
                     >
                       <span>Get key</span>
                       <ExternalLink className="w-2.5 h-2.5" />
@@ -552,34 +704,30 @@ export const IndiaGroundwaterMap: React.FC = () => {
                     value={inputKey}
                     onChange={(e) => setInputKey(e.target.value)}
                     placeholder={currentProviderConfig.keyPlaceholder || 'Paste your API key here...'}
-                    className="w-full pl-3 pr-9 py-2 rounded-xl bg-surface border border-surface-border text-xs text-ink-primary font-mono focus:outline-none focus:border-water/40 placeholder:text-ink-muted"
+                    className="w-full pl-3 pr-9 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-[#f3f3ec] font-mono focus:outline-none focus:border-[#65d8e8]/40 placeholder:text-[#616162]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowKeyText(!showKeyText)}
-                    className="absolute right-2.5 top-2.5 text-ink-muted hover:text-ink-primary"
+                    className="absolute right-2.5 top-2.5 text-[#616162] hover:text-[#9b9b9b]"
                   >
                     {showKeyText ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
                 </div>
-
-                <p className="text-[11px] text-ink-muted">
-                  API Key is securely stored in your browser session and active `.env` configuration.
-                </p>
               </div>
             ) : (
-              <div className="p-3 rounded-xl bg-surface border border-surface-border/60 text-xs text-ink-muted flex items-start gap-2">
-                <Info className="w-4 h-4 text-water shrink-0 mt-0.5" />
+              <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 text-xs text-[#9b9b9b] flex items-start gap-2">
+                <Info className="w-4 h-4 text-[#65d8e8] shrink-0 mt-0.5" />
                 <span>
                   {provider === 'carto'
-                    ? 'CartoDB provides high-performance dark vector tiles designed for water observation metrics without requiring an API key.'
-                    : 'OpenStreetMap standard basemap is free and does not require an API key.'}
+                    ? 'CartoDB dark basemap is free and pre-configured for high-contrast hydrogeology analysis.'
+                    : 'OpenStreetMap standard basemap is free and public.'}
                 </span>
               </div>
             )}
 
             {/* Actions */}
-            <div className="flex items-center justify-between pt-2 border-t border-surface-border">
+            <div className="flex items-center justify-between pt-2 border-t border-white/10">
               {apiKey ? (
                 <button
                   type="button"
@@ -602,7 +750,7 @@ export const IndiaGroundwaterMap: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleSaveApiKey}
-                  className="px-4 py-2 rounded-xl bg-water text-background hover:bg-water/90 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
+                  className="px-5 py-2 rounded-full bg-[#65d8e8] text-[#06181b] text-xs font-semibold flex items-center gap-1.5 transition hover:brightness-110 shadow-md"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>Save & Apply</span>
@@ -615,3 +763,5 @@ export const IndiaGroundwaterMap: React.FC = () => {
     </div>
   );
 };
+
+export default IndiaGroundwaterMap;
