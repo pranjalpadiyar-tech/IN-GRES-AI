@@ -10,6 +10,7 @@ export default defineConfig({
     },
   },
   server: {
+    host: true, // Listen on all network addresses (0.0.0.0) for port forwarding & local network
     port: 5173,
     proxy: {
       '/api': {
