@@ -86,6 +86,45 @@ KNOWLEDGE_CHUNKS: List[Dict[str, Any]] = [
             "in pre-monsoon water table depths (measured in meters below ground level - mbgl)."
         ),
     },
+    {
+        "id": "kb-recharge-hi",
+        "title": "Groundwater Recharge — Simple Explanation / भूजल पुनर्भरण सरल व्याख्या",
+        "organization": "IN-GRES AI & CGWB Educational Initiative",
+        "page": 1,
+        "url": "https://ingres.iith.ac.in/",
+        "text": (
+            "Groundwater recharge is the natural process by which water from rainfall, rivers, lakes, and irrigation return-flow percolates through "
+            "soil and rock layers to replenish the water stored underground in aquifers. भूजल पुनर्भरण वह प्राकृतिक प्रक्रिया है जिसमें वर्षा, नदियों, "
+            "झीलों और सिंचाई के बचे हुए पानी का कुछ हिस्सा मिट्टी और चट्टानों की परतों से रिसकर भूमिगत जलभृतों (aquifers) में जमा हो जाता है। "
+            "Artificial recharge structures such as check dams, percolation tanks, and recharge wells are promoted under schemes like Atal Bhujal Yojana to accelerate this process in water-stressed blocks."
+        ),
+    },
+    {
+        "id": "kb-mp-malwa",
+        "title": "Groundwater Regime in Madhya Pradesh & Malwa Plateau Aquifers",
+        "organization": "Central Ground Water Board — Bhopal Regional Office",
+        "page": 8,
+        "url": "https://cgwb.gov.in/en/madhya-pradesh",
+        "text": (
+            "Madhya Pradesh's groundwater regime is dominated by basaltic (Deccan Trap) hard-rock and alluvial aquifers. "
+            "Central India's hard-rock terrain typically yields moderate well productivity with strong seasonal recharge during the south-west monsoon (June-September). "
+            "Several districts in the Malwa plateau (e.g., Indore, Ujjain, Dewas) have historically shown declining pre-monsoon water levels due to high irrigation-driven "
+            "extraction for soybean and rabi wheat cultivation, while districts along the Narmada alluvial belt generally show comparatively stable water tables."
+        ),
+    },
+    {
+        "id": "kb-soe-regulation",
+        "title": "Categorisation and Regulatory Framework of Groundwater Assessment Units",
+        "organization": "CGWB Groundwater Resource Estimation Methodology (GEC-2015)",
+        "page": 24,
+        "url": "https://ingres.cgwb.gov.in/methodology",
+        "text": (
+            "Assessment units are classified using the Stage of Groundwater Extraction (SoE): Safe (SoE up to 70%), Semi-Critical (SoE 70-90%), "
+            "Critical (SoE 90-100%), and Over-Exploited (SoE above 100%, meaning extraction exceeds annual extractable recharge). "
+            "These categories guide regulatory decisions such as restrictions on new commercial bore-well permits in Over-Exploited and Critical units "
+            "under respective State Ground Water Authority guidelines."
+        ),
+    },
 ]
 
 class RAGPipeline:
