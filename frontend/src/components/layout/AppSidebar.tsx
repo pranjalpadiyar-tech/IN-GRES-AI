@@ -126,7 +126,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
             </div>
             {!collapsed && (
               <div className="flex flex-col">
-                <span className="font-bold text-sm tracking-wide text-ink-primary">IN-GRES AI</span>
+                <span className="font-serif text-base font-medium tracking-tight text-[#f3f3ec]">IN-GRES AI</span>
                 <span className="text-[10px] text-water uppercase font-mono tracking-wider">Groundwater Core</span>
               </div>
             )}

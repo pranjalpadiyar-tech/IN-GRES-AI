@@ -1,311 +1,248 @@
 import React, { useEffect, useRef } from 'react';
 
-interface FluidBackgroundProps {
+const VERTEX_SRC = `#version 300 es
+precision highp float;
+const vec2 verts[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+void main() {
+  gl_Position = vec4(verts[gl_VertexID], 0.0, 1.0);
+}`;
+
+const FRAGMENT_SRC = `#version 300 es
+precision highp float;
+out vec4 fragColor;
+
+uniform vec2 u_resolution;
+uniform float u_time;
+uniform vec2 u_pointer;
+uniform float u_pointerStrength;
+uniform float u_intensity;
+
+vec3 bg = vec3(0.0314, 0.0353, 0.0353);
+vec3 surface = vec3(0.067, 0.075, 0.071);
+vec3 water = vec3(0.396, 0.847, 0.909);
+vec3 ink = vec3(0.878, 0.878, 0.843);
+
+vec2 hash(vec2 p) {
+  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+  return -1.0 + 2.0 * fract(sin(p) * 43758.5453123);
+}
+
+float noise(vec2 p) {
+  const float K1 = 0.366025404;
+  const float K2 = 0.211324865;
+  vec2 i = floor(p + (p.x + p.y) * K1);
+  vec2 a = p - i + (i.x + i.y) * K2;
+  vec2 o = (a.x > a.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  vec2 b = a - o + K2;
+  vec2 c = a - 1.0 + 2.0 * K2;
+  vec3 h = max(0.5 - vec3(dot(a, a), dot(b, b), dot(c, c)), 0.0);
+  vec3 n = h * h * h * h * vec3(dot(a, hash(i)), dot(b, hash(i + o)), dot(c, hash(i + 1.0)));
+  return dot(n, vec3(70.0));
+}
+
+float fbm(vec2 p) {
+  float total = 0.0;
+  float amplitude = 0.55;
+  for (int i = 0; i < 5; i++) {
+    total += noise(p) * amplitude;
+    p *= 2.05;
+    amplitude *= 0.55;
+  }
+  return total;
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / u_resolution.xy;
+  vec2 p = uv * vec2(u_resolution.x / u_resolution.y, 1.0) * 2.4;
+
+  vec2 pointer = u_pointer * vec2(u_resolution.x / u_resolution.y, 1.0) * 2.4;
+  float distToPointer = length(p - pointer);
+  float pointerField = exp(-distToPointer * 2.2) * u_pointerStrength;
+
+  vec2 warp = vec2(fbm(p + u_time * 0.035), fbm(p - u_time * 0.028));
+  vec2 displaced = p + warp * 0.6 + normalize(p - pointer + 0.0001) * pointerField * 0.5;
+
+  float ink1 = fbm(displaced * 1.3 + vec2(0.0, u_time * 0.02));
+  float ink2 = fbm(displaced * 2.1 - vec2(u_time * 0.015, 0.0));
+  float combined = smoothstep(-0.2, 0.6, ink1 * 0.6 + ink2 * 0.4 + pointerField * 0.35);
+
+  vec3 col = mix(bg, surface, combined * 0.55);
+  float waterVein = smoothstep(0.55, 0.95, combined) * u_intensity;
+  col = mix(col, water, waterVein * 0.22);
+  float inkHighlight = smoothstep(0.15, 0.3, ink2) * 0.06 * u_intensity;
+  col = mix(col, ink, inkHighlight);
+
+  float vignette = smoothstep(1.15, 0.2, length(uv - 0.5) * 1.3);
+  col *= mix(0.82, 1.0, vignette);
+
+  fragColor = vec4(col, 1.0);
+}`;
+
+function createShader(gl: WebGL2RenderingContext, type: number, source: string) {
+  const shader = gl.createShader(type);
+  if (!shader) return null;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    console.error('Fluid shader compile error:', gl.getShaderInfoLog(shader));
+    gl.deleteShader(shader);
+    return null;
+  }
+  return shader;
+}
+
+export interface FluidBackgroundProps {
   intensity?: number;
   interactive?: boolean;
   className?: string;
 }
 
 export const FluidBackground: React.FC<FluidBackgroundProps> = ({
-  intensity = 0.8,
-  interactive = true,
+  intensity = 1,
   className = '',
 }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
 
-    // Check prefers-reduced-motion
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) {
-      // Static or extremely subtle background
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-        const grad = ctx.createRadialGradient(
-          canvas.width * 0.5, canvas.height * 0.4, 50,
-          canvas.width * 0.5, canvas.height * 0.5, canvas.width * 0.8
-        );
-        grad.addColorStop(0, '#111516');
-        grad.addColorStop(0.5, '#0B0D0D');
-        grad.addColorStop(1, '#080909');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
+    const prefersReducedMotion =
+      window.matchMedia('(prefers-reduce-motion: reduce)').matches ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const gl = canvas.getContext('webgl2', {
+      antialias: false,
+      alpha: false,
+      powerPreference: 'low-power',
+    });
+
+    if (!gl) {
+      // Graceful fallback: static CSS radial gradient
+      container.classList.add('fluid-fallback');
       return;
     }
 
-    // Try WebGL2 first
-    let gl = canvas.getContext('webgl2', { alpha: true, antialias: false, powerPreference: 'low-power' });
-    let animationFrameId: number;
+    const vertexShader = createShader(gl, gl.VERTEX_SHADER, VERTEX_SRC);
+    const fragmentShader = createShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SRC);
+    if (!vertexShader || !fragmentShader) return;
 
-    if (gl) {
-      // WebGL2 Fluid Ink Shader
-      const vsSource = `#version 300 es
-        in vec2 a_position;
-        out vec2 v_uv;
-        void main() {
-          v_uv = (a_position + 1.0) * 0.5;
-          gl_Position = vec4(a_position, 0.0, 1.0);
-        }
-      `;
+    const program = gl.createProgram();
+    if (!program) return;
+    gl.attachShader(program, vertexShader);
+    gl.attachShader(program, fragmentShader);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error('Fluid program link error:', gl.getProgramInfoLog(program));
+      return;
+    }
 
-      const fsSource = `#version 300 es
-        precision highp float;
-        in vec2 v_uv;
-        out vec4 fragColor;
+    const uResolution = gl.getUniformLocation(program, 'u_resolution');
+    const uTime = gl.getUniformLocation(program, 'u_time');
+    const uPointer = gl.getUniformLocation(program, 'u_pointer');
+    const uPointerStrength = gl.getUniformLocation(program, 'u_pointerStrength');
+    const uIntensity = gl.getUniformLocation(program, 'u_intensity');
 
-        uniform vec2 u_resolution;
-        uniform vec2 u_pointer;
-        uniform float u_time;
-        uniform float u_intensity;
+    const pointer = { x: 0.5, y: 0.5 };
+    let targetPointer = { x: 0.5, y: 0.5 };
+    let pointerStrength = 0;
+    let targetStrength = 0;
 
-        // Simplex-inspired organic noise function
-        vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-        vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-        vec3 permute(vec3 x) { return mod289(((x*34.0)+1.0)*x); }
-
-        float snoise(vec2 v) {
-          const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
-          vec2 i  = floor(v + dot(v, C.yy) );
-          vec2 x0 = v -   i + dot(i, C.xx);
-          vec2 i1;
-          i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
-          vec4 x12 = x0.xyxy + C.xxzz;
-          x12.xy -= i1;
-          i = mod289(i);
-          vec3 p = permute( permute( i.y + vec3(0.0, i1.y, 1.0 )) + i.x + vec3(0.0, i1.x, 1.0 ));
-          vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy), dot(x12.zw,x12.zw)), 0.0);
-          m = m*m ;
-          m = m*m ;
-          vec3 x = 2.0 * fract(p * C.www) - 1.0;
-          vec3 h = abs(x) - 0.5;
-          vec3 ox = floor(x + 0.5);
-          vec3 a0 = x - ox;
-          m *= 1.79284291400159 - 0.85373472095314 * ( a0*a0 + h*h );
-          vec3 g;
-          g.x  = a0.x  * x0.x  + h.x  * x0.y;
-          g.yz = a0.yz * x12.xz + h.yz * x12.yw;
-          return 130.0 * dot(m, g);
-        }
-
-        void main() {
-          vec2 st = gl_FragCoord.xy / u_resolution.xy;
-          st.x *= u_resolution.x / u_resolution.y;
-
-          vec2 pointer = u_pointer / u_resolution.xy;
-          pointer.x *= u_resolution.x / u_resolution.y;
-
-          float d = distance(st, pointer);
-          vec2 mouseDistort = vec2(0.0);
-          if (d < 0.4) {
-            float strength = (1.0 - d / 0.4) * 0.15 * u_intensity;
-            mouseDistort = normalize(st - pointer) * strength;
-          }
-
-          float t = u_time * 0.12;
-          vec2 pos = st * 1.8 + mouseDistort;
-
-          float n1 = snoise(pos + vec2(t * 0.3, t * 0.2));
-          float n2 = snoise(pos * 2.2 + vec2(-t * 0.4, t * 0.5) + vec2(n1 * 0.5));
-          float n3 = snoise(pos * 4.0 + vec2(t * 0.2, -t * 0.3) + vec2(n2 * 0.3));
-
-          float fluid = (n1 * 0.5 + n2 * 0.3 + n3 * 0.2) * 0.5 + 0.5;
-
-          // Water & Ink monochromatic color gradation
-          vec3 deepBlack = vec3(0.031, 0.035, 0.035);   // #080909
-          vec3 charcoal  = vec3(0.067, 0.075, 0.071);   // #111312
-          vec3 inkMist   = vec3(0.12, 0.13, 0.125);     // subtle gray
-          vec3 waterCyan = vec3(0.39, 0.84, 0.91);      // #65D8E8 cyan accent
-
-          vec3 color = mix(deepBlack, charcoal, fluid);
-          color = mix(color, inkMist, pow(fluid, 3.0) * 0.6);
-
-          // Restrained cyan highlights on high-curvature swirl edges
-          float edge = abs(n2 - n1);
-          color += waterCyan * pow(edge, 4.0) * 0.18 * u_intensity;
-
-          // Vignette
-          vec2 uv = gl_FragCoord.xy / u_resolution.xy;
-          float vignette = uv.x * uv.y * (1.0 - uv.x) * (1.0 - uv.y);
-          vignette = clamp(pow(16.0 * vignette, 0.25), 0.0, 1.0);
-          color *= (0.7 + 0.3 * vignette);
-
-          fragColor = vec4(color, 1.0);
-        }
-      `;
-
-      const createShader = (type: number, source: string) => {
-        const shader = gl!.createShader(type);
-        if (!shader) return null;
-        gl!.shaderSource(shader, source);
-        gl!.compileShader(shader);
-        if (!gl!.getShaderParameter(shader, gl!.COMPILE_STATUS)) {
-          gl!.deleteShader(shader);
-          return null;
-        }
-        return shader;
+    function handlePointerMove(e: PointerEvent) {
+      const rect = canvas!.getBoundingClientRect();
+      targetPointer = {
+        x: (e.clientX - rect.left) / rect.width,
+        y: 1 - (e.clientY - rect.top) / rect.height,
       };
-
-      const vertShader = createShader(gl.VERTEX_SHADER, vsSource);
-      const fragShader = createShader(gl.FRAGMENT_SHADER, fsSource);
-
-      if (vertShader && fragShader) {
-        const program = gl.createProgram()!;
-        gl.attachShader(program, vertShader);
-        gl.attachShader(program, fragShader);
-        gl.linkProgram(program);
-        gl.useProgram(program);
-
-        // Quad positions
-        const positionBuffer = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-        gl.bufferData(
-          gl.ARRAY_BUFFER,
-          new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-          gl.STATIC_DRAW
-        );
-
-        const posLoc = gl.getAttribLocation(program, 'a_position');
-        gl.enableVertexAttribArray(posLoc);
-        gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
-
-        const resLoc = gl.getUniformLocation(program, 'u_resolution');
-        const pointerLoc = gl.getUniformLocation(program, 'u_pointer');
-        const timeLoc = gl.getUniformLocation(program, 'u_time');
-        const intensityLoc = gl.getUniformLocation(program, 'u_intensity');
-
-        let pointerX = window.innerWidth * 0.5;
-        let pointerY = window.innerHeight * 0.5;
-        let targetPointerX = pointerX;
-        let targetPointerY = pointerY;
-
-        const onMouseMove = (e: MouseEvent) => {
-          if (!interactive) return;
-          targetPointerX = e.clientX;
-          targetPointerY = window.innerHeight - e.clientY;
-        };
-
-        const onTouchMove = (e: TouchEvent) => {
-          if (!interactive || e.touches.length === 0) return;
-          targetPointerX = e.touches[0].clientX;
-          targetPointerY = window.innerHeight - e.touches[0].clientY;
-        };
-
-        window.addEventListener('mousemove', onMouseMove);
-        window.addEventListener('touchmove', onTouchMove);
-
-        const handleResize = () => {
-          if (!canvas || !gl) return;
-          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-          canvas.width = window.innerWidth * dpr;
-          canvas.height = window.innerHeight * dpr;
-          gl.viewport(0, 0, canvas.width, canvas.height);
-        };
-
-        handleResize();
-        window.addEventListener('resize', handleResize);
-
-        let startTime = performance.now();
-
-        const render = () => {
-          // Smooth inertia on pointer
-          pointerX += (targetPointerX - pointerX) * 0.05;
-          pointerY += (targetPointerY - pointerY) * 0.05;
-
-          const elapsed = (performance.now() - startTime) * 0.001;
-
-          gl!.uniform2f(resLoc, canvas.width, canvas.height);
-          gl!.uniform2f(pointerLoc, pointerX * (canvas.width / window.innerWidth), pointerY * (canvas.height / window.innerHeight));
-          gl!.uniform1f(timeLoc, elapsed);
-          gl!.uniform1f(intensityLoc, intensity);
-
-          gl!.drawArrays(gl!.TRIANGLES, 0, 6);
-          animationFrameId = requestAnimationFrame(render);
-        };
-
-        animationFrameId = requestAnimationFrame(render);
-
-        return () => {
-          cancelAnimationFrame(animationFrameId);
-          window.removeEventListener('mousemove', onMouseMove);
-          window.removeEventListener('touchmove', onTouchMove);
-          window.removeEventListener('resize', handleResize);
-        };
-      }
+      targetStrength = 1;
+    }
+    function handlePointerLeave() {
+      targetStrength = 0;
     }
 
-    // Fallback: 2D Canvas Fluid Particles
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('pointerleave', handlePointerLeave, { passive: true });
 
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    interface Particle {
-      x: number;
-      y: number;
-      vx: number;
-      vy: number;
-      radius: number;
-      alpha: number;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    function resize() {
+      if (!container || !canvas || !gl) return;
+      const { clientWidth, clientHeight } = container;
+      canvas.width = Math.max(1, Math.floor(clientWidth * dpr));
+      canvas.height = Math.max(1, Math.floor(clientHeight * dpr));
+      gl.viewport(0, 0, canvas.width, canvas.height);
     }
+    resize();
 
-    const particles: Particle[] = Array.from({ length: 35 }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.4,
-      vy: (Math.random() - 0.5) * 0.4,
-      radius: Math.random() * 120 + 80,
-      alpha: Math.random() * 0.05 + 0.02,
-    }));
+    const resizeObserver = new ResizeObserver(() => resize());
+    resizeObserver.observe(container);
 
-    const render2D = () => {
-      ctx.fillStyle = '#080909';
-      ctx.fillRect(0, 0, width, height);
+    let raf = 0;
+    let visible = true;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+      },
+      { threshold: 0 }
+    );
+    observer.observe(container);
 
-      particles.forEach((p) => {
-        p.x += p.vx;
-        p.y += p.vy;
-        if (p.x < -p.radius) p.x = width + p.radius;
-        if (p.x > width + p.radius) p.x = -p.radius;
-        if (p.y < -p.radius) p.y = height + p.radius;
-        if (p.y > height + p.radius) p.y = -p.radius;
+    function handleVisibilityChange() {
+      visible = visible && !document.hidden;
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
-        const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius);
-        grad.addColorStop(0, `rgba(101, 216, 232, ${p.alpha * intensity})`);
-        grad.addColorStop(1, 'rgba(8, 9, 9, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.fill();
-      });
+    function handleContextLost(e: Event) {
+      e.preventDefault();
+      cancelAnimationFrame(raf);
+    }
+    canvas.addEventListener('webglcontextlost', handleContextLost);
 
-      animationFrameId = requestAnimationFrame(render2D);
-    };
+    const start = performance.now();
+    let lastFrame = 0;
+    const frameInterval = prefersReducedMotion ? 1000 / 12 : 1000 / 45; // throttle for efficiency
 
-    animationFrameId = requestAnimationFrame(render2D);
+    function render(now: number) {
+      raf = requestAnimationFrame(render);
+      if (!visible || document.hidden) return;
+      if (now - lastFrame < frameInterval) return;
+      lastFrame = now;
 
-    const onResize = () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    };
-    window.addEventListener('resize', onResize);
+      pointer.x += (targetPointer.x - pointer.x) * 0.06;
+      pointer.y += (targetPointer.y - pointer.y) * 0.06;
+      pointerStrength += (targetStrength - pointerStrength) * 0.05;
+
+      gl!.useProgram(program);
+      gl!.uniform2f(uResolution, canvas!.width, canvas!.height);
+      gl!.uniform1f(uTime, prefersReducedMotion ? ((now - start) / 1000) * 0.2 : (now - start) / 1000);
+      gl!.uniform2f(uPointer, pointer.x, pointer.y);
+      gl!.uniform1f(uPointerStrength, pointerStrength);
+      gl!.uniform1f(uIntensity, intensity);
+      gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+    }
+    raf = requestAnimationFrame(render);
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
-      window.removeEventListener('resize', onResize);
+      cancelAnimationFrame(raf);
+      resizeObserver.disconnect();
+      observer.disconnect();
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerleave', handlePointerLeave);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      canvas?.removeEventListener('webglcontextlost', handleContextLost);
     };
-  }, [intensity, interactive]);
+  }, [intensity]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      className={`fixed inset-0 pointer-events-none -z-10 w-full h-full ${className}`}
+    <div
+      ref={containerRef}
       aria-hidden="true"
-    />
+      className={`pointer-events-none absolute inset-0 overflow-hidden [&.fluid-fallback]:bg-[radial-gradient(ellipse_at_30%_20%,#17302f,transparent_60%),radial-gradient(ellipse_at_80%_80%,#10201f,transparent_55%),#080909] ${className}`}
+    >
+      <canvas ref={canvasRef} className="h-full w-full" />
+    </div>
   );
 };
+
+export default FluidBackground;

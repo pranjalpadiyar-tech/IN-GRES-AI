@@ -9,28 +9,54 @@
 body {
   margin: 0;
   background-color: #080909;
-  color: #E0E0D7;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  color: #e0e0d7;
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
   overflow-x: hidden;
+}
+
+/* Subtle Organic Paper / Film Grain Overlay */
+.grain-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  opacity: 0.035;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjAiIGhlaWdodD0iMTIwIj48ZmlsdGVyIGlkPSJuIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC45IiBudW1PY3RhdmVzPSIyIiBzdGl0Y2hUaWxlcz0ic3RpdGNoIi8+PC9maWx0ZXI+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsdGVyPSJ1cmwoI24pIi8+PC9zdmc+");
+  background-size: 160px 160px;
+}
+
+::selection {
+  background: rgba(101, 216, 232, 0.3);
+  color: #fff;
 }
 
 /* Custom Minimalist Scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
-
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: #242725;
-  border-radius: 9999px;
+  background: #2a2d2b;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3d3a;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #616162;
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Leaflet Dark Theme Overrides */
@@ -42,8 +68,8 @@ body {
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
   background: #111312 !important;
-  color: #E0E0D7 !important;
-  border: 1px solid #242725;
+  color: #e0e0d7 !important;
+  border: 1px solid #2a2d2b;
   border-radius: 12px;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
 }
@@ -56,7 +82,7 @@ body {
 
 /* RTL Urdu Layout adjustments */
 [dir="rtl"] {
-  text-align: right;
+  direction: rtl;
 }
 
 [dir="rtl"] .ltr-only {
