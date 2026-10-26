@@ -31,7 +31,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onToggleSidebar })
       <TopNav onToggleSidebar={onToggleSidebar} />
 
       {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto scrollbar-thin">
+      <div className="relative z-10 flex-1 overflow-y-auto scrollbar-thin">
         {messages.length === 0 ? (
           <SuggestedPrompts />
         ) : (
@@ -49,7 +49,9 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onToggleSidebar })
       </div>
 
       {/* Composer at Bottom */}
-      <ChatComposer />
+      <div className="relative z-10">
+        <ChatComposer />
+      </div>
     </div>
   );
 };

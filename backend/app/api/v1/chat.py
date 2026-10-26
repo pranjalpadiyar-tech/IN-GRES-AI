@@ -116,12 +116,22 @@ async def send_chat_message(
                 "done": True,
                 "message_id": asst_id,
                 "conversation_id": conv_id,
+                "content": full_response_text,
                 "citations": [c.model_dump() for c in citations],
                 "follow_ups": follow_ups,
             }
             yield f"data: {json.dumps(final_payload)}\n\n"
 
-        return StreamingResponse(event_generator(), media_type="text/event-stream")
+        return StreamingResponse(
+            event_generator(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+                "Content-Type": "text/event-stream; charset=utf-8",
+            },
+        )
 
     # 5. Non-streaming regular response
     answer, citations, follow_ups = await ai_service.generate_response(

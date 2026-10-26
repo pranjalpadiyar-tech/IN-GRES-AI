@@ -127,47 +127,74 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
       let streamedContent = '';
+      let streamBuffer = '';
 
       if (reader) {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
 
-          const textChunk = decoder.decode(value, { stream: true });
-          const lines = textChunk.split('\n\n');
+          streamBuffer += decoder.decode(value, { stream: true });
+          const parts = streamBuffer.split('\n\n');
+          // Keep the last part in buffer in case it is incomplete
+          streamBuffer = parts.pop() || '';
 
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              try {
-                const data = JSON.parse(line.slice(6));
-                if (data.token) {
-                  streamedContent += data.token;
-                  setMessages((prev) =>
-                    prev.map((m) => (m.id === tempAsstId ? { ...m, content: streamedContent } : m))
-                  );
-                }
-                if (data.done) {
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === tempAsstId
-                        ? {
-                            ...m,
-                            id: data.message_id || tempAsstId,
-                            conversation_id: data.conversation_id,
-                            citations: data.citations || [],
-                          }
-                        : m
-                    )
-                  );
-                  // Refresh conversation list & active conversation
-                  await loadConversations();
-                  if (!activeConversation && data.conversation_id) {
-                    const newConvRes = await api.get(`/conversations/${data.conversation_id}`);
-                    setActiveConversation(newConvRes.data);
+          for (const part of parts) {
+            const trimmed = part.trim();
+            if (!trimmed) continue;
+
+            const lines = trimmed.split('\n');
+            for (const line of lines) {
+              if (line.startsWith('data: ')) {
+                try {
+                  const data = JSON.parse(line.slice(6));
+                  if (data.token) {
+                    streamedContent += data.token;
+                    setMessages((prev) =>
+                      prev.map((m) => (m.id === tempAsstId ? { ...m, content: streamedContent } : m))
+                    );
                   }
+                  if (data.done) {
+                    const finalContent = data.content || streamedContent;
+                    setMessages((prev) =>
+                      prev.map((m) =>
+                        m.id === tempAsstId
+                          ? {
+                              ...m,
+                              id: data.message_id || tempAsstId,
+                              content: finalContent || m.content,
+                              conversation_id: data.conversation_id,
+                              citations: data.citations || [],
+                            }
+                          : m
+                      )
+                    );
+                    // Refresh conversation list & active conversation
+                    await loadConversations();
+                    if (!activeConversation && data.conversation_id) {
+                      try {
+                        const newConvRes = await api.get(`/conversations/${data.conversation_id}`);
+                        setActiveConversation({
+                          id: newConvRes.data.id,
+                          user_id: newConvRes.data.user_id,
+                          title: newConvRes.data.title,
+                          pinned: newConvRes.data.pinned,
+                          message_count: newConvRes.data.message_count,
+                          created_at: newConvRes.data.created_at,
+                          updated_at: newConvRes.data.updated_at,
+                          last_message_preview: newConvRes.data.last_message_preview,
+                        });
+                        if (newConvRes.data.messages && newConvRes.data.messages.length > 0) {
+                          setMessages(newConvRes.data.messages);
+                        }
+                      } catch (convErr) {
+                        console.error('Failed to reload active conversation', convErr);
+                      }
+                    }
+                  }
+                } catch (err) {
+                  // Ignore partial JSON parse errors
                 }
-              } catch (err) {
-                // Ignore partial JSON chunks
               }
             }
           }

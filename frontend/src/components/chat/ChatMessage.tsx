@@ -142,8 +142,15 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
         </div>
 
         <div className="space-y-1">
-          {renderFormattedContent(message.content)}
-          {isStreaming && (
+          {!message.content && isStreaming ? (
+            <div className="flex items-center gap-2 text-xs text-ink-muted py-1">
+              <span className="w-2 h-2 rounded-full bg-water animate-ping" />
+              <span>Synthesizing CGWB groundwater intelligence...</span>
+            </div>
+          ) : (
+            renderFormattedContent(message.content)
+          )}
+          {isStreaming && message.content && (
             <span className="inline-block w-1.5 h-3.5 bg-water animate-pulse align-middle ml-1" />
           )}
         </div>
