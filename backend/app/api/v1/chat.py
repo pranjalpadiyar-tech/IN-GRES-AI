@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.responses import StreamingResponse
 
 from app.core.database import get_db
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user_optional
 from app.core.rate_limiter import rate_limit_chat
 from app.models.conversation import (
     ChatRequest,
@@ -23,23 +23,25 @@ router = APIRouter(prefix="/chat", tags=["AI Chatbot"])
 async def send_chat_message(
     chat_req: ChatRequest,
     request: Request,
-    current_user: dict = Depends(get_current_user),
+    current_user: Optional[dict] = Depends(get_current_user_optional),
     db = Depends(get_db),
     _ = Depends(rate_limit_chat)
 ):
-    user_id = current_user["id"]
+    user_id = current_user["id"] if current_user else "guest"
     now = datetime.now(timezone.utc)
     conv_id = chat_req.conversation_id
+    conv = None
     
     # 1. Resolve or create conversation
     if conv_id:
         try:
-            conv = db.conversations.find_one({"_id": ObjectId(conv_id), "user_id": user_id})
+            conv = db.conversations.find_one({"_id": ObjectId(conv_id)})
+            if conv and conv.get("user_id") not in [user_id, "guest"]:
+                conv = None
         except Exception:
             conv = None
-        if not conv:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found or access denied")
-    else:
+
+    if not conv:
         # Generate initial title from user query
         generated_title = chat_req.message[:45].strip()
         if len(chat_req.message) > 45:
@@ -178,7 +180,7 @@ async def send_chat_message(
 @router.post("/feedback")
 def submit_feedback(
     fb_req: FeedbackRequest,
-    current_user: dict = Depends(get_current_user),
+    current_user: Optional[dict] = Depends(get_current_user_optional),
     db = Depends(get_db)
 ):
     try:
@@ -196,9 +198,10 @@ def submit_feedback(
     )
 
     # Record in feedback collection
+    user_id = current_user["id"] if current_user else "guest"
     db.chatbot_feedback.insert_one({
         "message_id": fb_req.message_id,
-        "user_id": current_user["id"],
+        "user_id": user_id,
         "rating": fb_req.rating,
         "comment": fb_req.comment,
         "timestamp": datetime.now(timezone.utc),

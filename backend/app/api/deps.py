@@ -72,6 +72,45 @@ def get_current_user(
     user["id"] = str(user["_id"])
     return user
 
+def get_current_user_optional(
+    request: Request,
+    token: Optional[str] = Depends(oauth2_scheme),
+    db = Depends(get_db)
+) -> Optional[dict]:
+    """Return the authenticated user if token is valid, otherwise None for public/guest access."""
+    if not token:
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            token = auth_header.split(" ")[1]
+        elif "access_token" in request.cookies:
+            token = request.cookies.get("access_token")
+
+    if not token:
+        return None
+
+    payload = decode_access_token(token)
+    if not payload:
+        return None
+
+    user_id = payload.get("sub")
+    if not user_id:
+        return None
+
+    try:
+        user = db.users.find_one({"_id": ObjectId(user_id)})
+    except Exception:
+        return None
+
+    if not user:
+        return None
+
+    user_status = user.get("status", UserStatus.ACTIVE.value)
+    if user_status in [UserStatus.SUSPENDED.value, UserStatus.DEACTIVATED.value]:
+        return None
+
+    user["id"] = str(user["_id"])
+    return user
+
 def require_roles(*allowed_roles: UserRole):
     def role_checker(current_user: dict = Depends(get_current_user)) -> dict:
         user_role = current_user.get("role", UserRole.USER.value)

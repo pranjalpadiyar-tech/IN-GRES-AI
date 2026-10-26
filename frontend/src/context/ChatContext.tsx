@@ -33,6 +33,11 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const loadConversations = async () => {
+    const token = localStorage.getItem('ingres_access_token');
+    if (!token) {
+      setConversations([]);
+      return;
+    }
     try {
       const res = await api.get('/conversations');
       setConversations(res.data);
@@ -104,8 +109,8 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
     abortControllerRef.current = new AbortController();
 
     try {
-      const token = localStorage.getItem('ingres_access_token');
-      const response = await fetch('/api/v1/chat', {
+      let token = localStorage.getItem('ingres_access_token');
+      let response = await fetch('/api/v1/chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -120,8 +125,61 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signal: abortControllerRef.current.signal,
       });
 
+      // Handle token expiration: attempt refresh and retry
+      if (response.status === 401 && token) {
+        try {
+          const refreshRes = await fetch('/api/v1/auth/refresh', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+          });
+          if (refreshRes.ok) {
+            const refreshData = await refreshRes.json();
+            token = refreshData.access_token;
+            if (token) {
+              localStorage.setItem('ingres_access_token', token);
+              response = await fetch('/api/v1/chat', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                  conversation_id: activeConversation?.id || null,
+                  message: content,
+                  language,
+                  stream: true,
+                }),
+                signal: abortControllerRef.current.signal,
+              });
+            }
+          } else {
+            // Expired refresh token: clear and retry as public guest
+            localStorage.removeItem('ingres_access_token');
+            response = await fetch('/api/v1/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                conversation_id: null,
+                message: content,
+                language,
+                stream: true,
+              }),
+              signal: abortControllerRef.current.signal,
+            });
+          }
+        } catch {
+          // If refresh request throws, continue to response check
+        }
+      }
+
       if (!response.ok) {
-        throw new Error(`Chat error: ${response.statusText}`);
+        let errDetail = response.statusText;
+        try {
+          const errData = await response.json();
+          if (errData?.detail) errDetail = errData.detail;
+        } catch { }
+        throw new Error(`Chat error: ${errDetail}`);
       }
 
       const reader = response.body?.getReader();
@@ -203,13 +261,16 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (e: any) {
       if (e.name !== 'AbortError') {
         console.error('Chat error', e);
+        const errorText =
+          e.message && e.message.startsWith('Chat error: ')
+            ? e.message.replace('Chat error: ', '')
+            : 'I encountered an error connecting to the groundwater intelligence service. Please check your network or try again.';
         setMessages((prev) =>
           prev.map((m) =>
             m.id === tempAsstId
               ? {
                   ...m,
-                  content:
-                    'I encountered an error connecting to the groundwater intelligence service. Please check your network or try again.',
+                  content: errorText,
                 }
               : m
           )
