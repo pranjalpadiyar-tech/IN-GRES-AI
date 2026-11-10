@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, ShieldCheck, ArrowRight, BookOpen } from 'lucide-react';
+import { Menu, X, Droplets, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { LanguageSelector } from '../common/LanguageSelector';
 
@@ -10,108 +10,74 @@ export const LandingNav: React.FC = () => {
   const location = useLocation();
 
   const navLinks = [
-    { label: 'Overview', to: '/' },
-    { label: 'AI Assistant', to: '/chat' },
-    { label: 'Groundwater Analytics', to: '/analytics' },
-    { label: 'GIS Explorer', to: '/map' },
-    { label: 'Research & Reports', to: '/documents' },
-    { label: 'Trusted Sources', to: '/#sources' },
-    { label: 'About', to: '/#about' },
+    { label: 'Chat', to: '/chat' },
+    { label: 'Analytics', to: '/analytics' },
+    { label: 'Map', to: '/map' },
+    { label: 'Documents', to: '/documents' },
   ];
 
-  const handleNavClick = (to: string) => {
-    setOpen(false);
-    if (to.startsWith('/#')) {
-      const id = to.replace('/#', '');
-      const el = document.getElementById(id);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth' });
-      }
-    }
-  };
-
   return (
-    <header className="sticky top-0 z-40 border-b border-ocean-border bg-ocean-surface/90 backdrop-blur-xl">
-      <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-        {/* Brand / Emblem */}
-        <Link to="/" className="flex items-center gap-3 group">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ocean-card border border-ocean-aqua/40 text-ocean-aqua shadow-aqua group-hover:border-ocean-aqua transition-all">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-display font-bold text-base tracking-tight text-ink-primary group-hover:text-ocean-aqua transition-colors">
-              IN-GRES AI
-            </span>
-            <span className="font-mono text-[10px] text-ink-secondary tracking-widest uppercase">
-              Hydrogeological Intelligence
-            </span>
-          </div>
+    <header className="sticky top-0 z-40 border-b border-white/5 bg-[#080909]/75 backdrop-blur-md">
+      <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+        {/* Brand / Logo */}
+        <Link to="/" className="flex items-center gap-2.5 group">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#65d8e8]/15 text-[#65d8e8] group-hover:bg-[#65d8e8]/25 transition-colors">
+            <Droplets className="h-4 w-4" />
+          </span>
+          <span className="font-serif text-lg font-medium tracking-tight text-[#f3f3ec]">
+            IN-GRES AI
+          </span>
         </Link>
 
-        {/* Editorial Monograph Nav Links */}
-        <div className="hidden lg:flex items-center gap-7 text-xs font-medium text-ink-secondary tracking-wide">
+        {/* Center Navigation Links */}
+        <div className="hidden items-center gap-8 text-sm text-[#9b9b9b] md:flex">
           {navLinks.map((item) => (
-            item.to.startsWith('/#') ? (
-              <a
-                key={item.label}
-                href={item.to}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleNavClick(item.to);
-                }}
-                className="hover:text-ink-primary hover:text-ocean-aqua transition-colors cursor-pointer"
-              >
-                {item.label}
-              </a>
-            ) : (
-              <Link
-                key={item.label}
-                to={item.to}
-                className={`transition-colors hover:text-ocean-aqua ${
-                  location.pathname === item.to ? 'text-ocean-aqua font-semibold' : 'hover:text-ink-primary'
-                }`}
-              >
-                {item.label}
-              </Link>
-            )
+            <Link
+              key={item.label}
+              to={item.to}
+              className={`transition hover:text-[#e0e0d7] ${
+                location.pathname === item.to ? 'text-[#65d8e8] font-medium' : ''
+              }`}
+            >
+              {item.label}
+            </Link>
           ))}
         </div>
 
-        {/* Right CTA & Controls */}
-        <div className="hidden sm:flex items-center gap-3">
+        {/* Right Action / Auth Controls */}
+        <div className="hidden items-center gap-3 md:flex">
           <LanguageSelector compact />
           {!loading && user ? (
             <Link
               to="/chat"
-              className="inline-flex items-center gap-2 rounded-xl bg-ocean-card border border-ocean-aqua/40 hover:border-ocean-aqua px-4 py-2 text-xs font-semibold text-ink-primary hover:text-ocean-aqua transition-all shadow-subtle"
+              className="rounded-full bg-[#e0e0d7] px-5 py-2 text-sm font-semibold text-[#080909] transition hover:bg-white inline-flex items-center gap-1.5"
             >
-              <span>Launch Assistant</span>
+              <span>Go to app</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           ) : (
-            <div className="flex items-center gap-2">
+            <>
               <Link
                 to="/login"
-                className="text-xs font-medium text-ink-secondary hover:text-ink-primary px-3 py-1.5 transition-colors"
+                className="text-sm font-medium text-[#e0e0d7] transition hover:text-white px-3 py-1.5"
               >
-                Sign In
+                Sign in
               </Link>
               <Link
-                to="/chat"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-ocean-aqua text-ocean-bg px-4 py-2 text-xs font-semibold hover:bg-ocean-aqua/90 transition-all shadow-subtle"
+                to="/signup"
+                className="rounded-full bg-[#e0e0d7] px-5 py-2 text-sm font-semibold text-[#080909] transition hover:bg-white"
               >
-                <span>Start Exploring</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                Create account
               </Link>
-            </div>
+            </>
           )}
         </div>
 
-        {/* Mobile menu button */}
+        {/* Mobile menu toggle button */}
         <button
           onClick={() => setOpen((v) => !v)}
-          className="rounded-xl border border-ocean-border p-2 text-ink-primary lg:hidden hover:bg-ocean-elevated transition-colors"
-          aria-label="Toggle navigation"
+          className="rounded-lg border border-white/10 p-2 text-[#e0e0d7] md:hidden hover:bg-white/5 transition-colors"
+          aria-label="Toggle menu"
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -119,45 +85,33 @@ export const LandingNav: React.FC = () => {
 
       {/* Mobile Drawer */}
       {open && (
-        <div className="flex flex-col gap-1 border-t border-ocean-border px-6 py-5 lg:hidden bg-ocean-surface/98 backdrop-blur-xl shadow-floating animate-fade-in">
+        <div className="flex flex-col gap-1 border-t border-white/5 px-6 py-4 md:hidden bg-[#080909]/95 backdrop-blur-xl">
           {navLinks.map((item) => (
-            item.to.startsWith('/#') ? (
-              <a
-                key={item.label}
-                href={item.to}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleNavClick(item.to);
-                }}
-                className="rounded-lg px-3 py-2 text-xs font-medium text-ink-secondary hover:text-ink-primary hover:bg-ocean-elevated"
-              >
-                {item.label}
-              </a>
-            ) : (
-              <Link
-                key={item.label}
-                to={item.to}
-                className="rounded-lg px-3 py-2 text-xs font-medium text-ink-secondary hover:text-ink-primary hover:bg-ocean-elevated"
-                onClick={() => setOpen(false)}
-              >
-                {item.label}
-              </Link>
-            )
+            <Link
+              key={item.label}
+              to={item.to}
+              className={`rounded-lg px-3 py-2 text-sm capitalize text-[#e0e0d7] hover:bg-white/5 transition-colors ${
+                location.pathname === item.to ? 'bg-white/5 text-[#65d8e8]' : ''
+              }`}
+              onClick={() => setOpen(false)}
+            >
+              {item.label}
+            </Link>
           ))}
-          <div className="mt-3 flex gap-2 border-t border-ocean-border pt-4">
+          <div className="mt-2 flex gap-2 border-t border-white/5 pt-3">
             <Link
               to="/login"
-              className="flex-1 rounded-xl border border-ocean-border px-3 py-2 text-center text-xs font-medium text-ink-primary hover:bg-ocean-elevated"
+              className="flex-1 rounded-lg border border-white/10 px-3 py-2 text-center text-sm text-[#e0e0d7] hover:bg-white/5"
               onClick={() => setOpen(false)}
             >
-              Sign In
+              Sign in
             </Link>
             <Link
-              to="/chat"
-              className="flex-1 rounded-xl bg-ocean-aqua text-ocean-bg px-3 py-2 text-center text-xs font-semibold shadow-subtle hover:bg-ocean-aqua/90"
+              to="/signup"
+              className="flex-1 rounded-lg bg-[#e0e0d7] px-3 py-2 text-center text-sm font-semibold text-[#080909] hover:bg-white"
               onClick={() => setOpen(false)}
             >
-              Start Exploring
+              Create account
             </Link>
           </div>
         </div>

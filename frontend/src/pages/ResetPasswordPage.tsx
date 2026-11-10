@@ -72,33 +72,33 @@ export const ResetPasswordPage: React.FC = () => {
           </p>
           <Link
             to="/login"
-            className="mt-3 rounded-xl bg-primary px-6 py-2 text-xs font-semibold text-white hover:bg-primary-dark shadow-subtle transition-colors"
+            className="mt-3 rounded-full bg-[#e0e0d7] px-6 py-2.5 text-sm font-semibold text-[#080909] hover:bg-white transition-colors"
           >
-            Sign In
+            Sign in with new password
           </Link>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-status-error">
+            <div className="rounded-xl border border-[#ef7777]/30 bg-[#ef7777]/10 px-4 py-3 text-xs font-medium text-[#f0a3a3]">
               {error}
             </div>
           )}
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">New password</label>
+            <label className="mb-1.5 block text-xs font-medium text-[#9b9b9b]">New password</label>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-surface-border bg-surface-elevated px-4 py-2.5 pr-10 text-xs text-ink-primary outline-none transition placeholder:text-ink-muted focus:border-secondary focus:bg-white focus:ring-2 focus:ring-secondary/15"
+                className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 pr-10 text-sm text-[#e0e0d7] outline-none transition placeholder:text-[#616162] focus:border-[#65d8e8]/50 focus:ring-2 focus:ring-[#65d8e8]/20"
                 placeholder="••••••••"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary p-1"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#616162] hover:text-[#9b9b9b] p-1"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -106,27 +106,23 @@ export const ResetPasswordPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
-              Confirm new password
-            </label>
+            <label className="mb-1.5 block text-xs font-medium text-[#9b9b9b]">Confirm password</label>
             <input
               type={showPassword ? 'text' : 'password'}
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
-              className="w-full rounded-xl border border-surface-border bg-surface-elevated px-4 py-2.5 text-xs text-ink-primary outline-none transition placeholder:text-ink-muted focus:border-secondary focus:bg-white focus:ring-2 focus:ring-secondary/15"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#e0e0d7] outline-none transition placeholder:text-[#616162] focus:border-[#65d8e8]/50 focus:ring-2 focus:ring-[#65d8e8]/20"
               placeholder="••••••••"
             />
           </div>
 
           {password && (
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-ink-secondary">
+              <div className="flex items-center justify-between text-xs text-[#9b9b9b]">
                 <span>Password strength</span>
-                <span style={{ color: STRENGTH_COLORS[strength] }}>
-                  {STRENGTH_LABELS[strength]}
-                </span>
+                <span style={{ color: STRENGTH_COLORS[strength] }}>{STRENGTH_LABELS[strength]}</span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/5">
                 <div
                   className="h-full transition-all duration-300"
                   style={{
@@ -141,11 +137,17 @@ export const ResetPasswordPage: React.FC = () => {
           <button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-primary-dark disabled:opacity-60 shadow-subtle"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#e0e0d7] px-6 py-3.5 text-sm font-semibold text-[#080909] transition hover:bg-white disabled:opacity-60"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-            <span>Reset Password</span>
+            <span>Reset password</span>
           </button>
+
+          <p className="text-center text-xs text-[#9b9b9b]">
+            <Link to="/login" className="font-medium text-[#65d8e8] hover:underline">
+              Back to sign in
+            </Link>
+          </p>
         </form>
       )}
     </AuthShell>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { Droplets } from 'lucide-react';
+import { FluidBackground } from '../fluid/FluidBackground';
 
 interface AuthShellProps {
   children: React.ReactNode;
@@ -10,35 +11,37 @@ interface AuthShellProps {
 
 export const AuthShell: React.FC<AuthShellProps> = ({ children, title, subtitle }) => {
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#080909] px-4 py-10 text-[#e0e0d7]">
+      {/* Background Fluid & Texture */}
+      <FluidBackground intensity={0.6} />
+      <div className="grain-overlay" />
+
       <div className="relative z-10 w-full max-w-md animate-fade-up">
-        <Link to="/" className="mb-8 flex items-center justify-center gap-2.5 group">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow-card group-hover:bg-primary-dark transition-all">
-            <ShieldCheck className="h-6 w-6" />
+        {/* Brand Link */}
+        <Link to="/" className="mb-8 flex items-center justify-center gap-2 group">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#65d8e8]/15 text-[#65d8e8] group-hover:bg-[#65d8e8]/25 transition-colors">
+            <Droplets className="h-4 w-4" />
           </span>
-          <div className="flex flex-col text-left">
-            <span className="font-bold text-lg tracking-tight text-primary">
-              INGRES Assistant
-            </span>
-            <span className="text-[10px] text-ink-secondary font-medium tracking-wide">
-              Ministry of Jal Shakti • CGWB
-            </span>
-          </div>
+          <span className="font-serif text-xl font-medium tracking-tight text-[#f3f3ec]">
+            IN-GRES AI
+          </span>
         </Link>
 
-        <div className="rounded-2xl border border-surface-border bg-surface p-8 shadow-card">
-          <h1 className="text-2xl font-bold text-primary tracking-tight">{title}</h1>
-          <p className="mt-1.5 text-sm text-ink-secondary">{subtitle}</p>
-          <div className="mt-6">{children}</div>
+        {/* Auth Glass Card */}
+        <div className="rounded-3xl border border-white/10 bg-[#111312]/85 p-8 shadow-[0_30px_80px_rgba(0,0,0,0.5)] backdrop-blur-xl">
+          <h1 className="font-serif text-2xl font-medium text-[#f3f3ec]">{title}</h1>
+          <p className="mt-1.5 text-sm text-[#9b9b9b]">{subtitle}</p>
+          <div className="mt-7">{children}</div>
         </div>
 
-        <p className="mt-6 text-center text-xs text-ink-muted">
-          Official Government Virtual Assistant. By continuing you agree to the{' '}
-          <Link to="/" className="underline hover:text-primary">
+        {/* Legal Disclaimer */}
+        <p className="mt-6 text-center text-xs text-[#616162]">
+          By continuing you agree to IN-GRES AI&apos;s{' '}
+          <Link to="/" className="underline hover:text-[#9b9b9b]">
             Terms of Service
           </Link>{' '}
           and{' '}
-          <Link to="/" className="underline hover:text-primary">
+          <Link to="/" className="underline hover:text-[#9b9b9b]">
             Privacy Policy
           </Link>
           .

@@ -4,47 +4,65 @@
 
 :root {
   color-scheme: dark;
+  --color-ink-bg: #080909;
+  --color-ink-surface: #111312;
+  --color-ink-elevated: #191b19;
+  --color-ink-border: #2a2d2b;
+  --color-ink-text: #e0e0d7;
+  --color-ink-text-secondary: #9b9b9b;
+  --color-ink-text-muted: #616162;
+  --color-ink-water: #65d8e8;
+  --color-ink-success: #69c99a;
+  --color-ink-warning: #e7b66b;
+  --color-ink-error: #ef7777;
 }
 
 body {
   margin: 0;
-  background-color: #071923;
-  color: #F4F1E8;
+  background-color: #080909;
+  color: #e0e0d7;
   font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: 'Space Grotesk', 'Sora', sans-serif;
-  letter-spacing: -0.02em;
-}
-
-.font-editorial {
-  font-family: 'DM Serif Display', serif;
+.font-serif {
+  font-family: 'DM Serif Display', 'Fraunces', Georgia, serif;
 }
 
 ::selection {
-  background: rgba(54, 201, 189, 0.28);
-  color: #F4F1E8;
+  background: rgba(101, 216, 232, 0.3);
+  color: #fff;
 }
 
-/* Minimalist Clean Ocean Scrollbars */
+/* Authentic Grain Overlay from develop-in-gres-ai-platform */
+.grain-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  opacity: 0.035;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjAiIGhlaWdodD0iMTIwIj48ZmlsdGVyIGlkPSJuIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC45IiBudW1PY3RhdmVzPSIyIiBzdGl0Y2hUaWxlcz0ic3RpdGNoIi8+PC9maWx0ZXI+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsdGVyPSJ1cmwoI24pIi8+PC9zdmc+");
+  background-size: 160px 160px;
+}
+
+/* Minimalist Clean Dark Scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #071923;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #143543;
+  background: #2a2d2b;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.05);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #36C9BD;
+  background: #3a3d3a;
 }
 
 /* Reduced motion support */
@@ -61,14 +79,14 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Leaflet Clean Oceanic Editorial Theme */
 .leaflet-container {
-  background-color: #071923 !important;
+  background-color: #080909 !important;
   font-family: inherit;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: #0B222D !important;
-  color: #F4F1E8 !important;
+  background: #111312 !important;
+  color: #e0e0d7 !important;
   border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 12px;
   box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.6);

@@ -93,7 +93,6 @@ function createShader(gl: WebGL2RenderingContext, type: number, source: string) 
 
 export interface FluidBackgroundProps {
   intensity?: number;
-  interactive?: boolean;
   className?: string;
 }
 
@@ -120,7 +119,6 @@ export const FluidBackground: React.FC<FluidBackgroundProps> = ({
     });
 
     if (!gl) {
-      // Graceful fallback: static CSS radial gradient
       container.classList.add('fluid-fallback');
       return;
     }
@@ -151,7 +149,8 @@ export const FluidBackground: React.FC<FluidBackgroundProps> = ({
     let targetStrength = 0;
 
     function handlePointerMove(e: PointerEvent) {
-      const rect = canvas!.getBoundingClientRect();
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
       targetPointer = {
         x: (e.clientX - rect.left) / rect.width,
         y: 1 - (e.clientY - rect.top) / rect.height,
@@ -201,11 +200,11 @@ export const FluidBackground: React.FC<FluidBackgroundProps> = ({
 
     const start = performance.now();
     let lastFrame = 0;
-    const frameInterval = prefersReducedMotion ? 1000 / 12 : 1000 / 45; // throttle for efficiency
+    const frameInterval = prefersReducedMotion ? 1000 / 12 : 1000 / 45;
 
     function render(now: number) {
       raf = requestAnimationFrame(render);
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || !gl) return;
       if (now - lastFrame < frameInterval) return;
       lastFrame = now;
 
@@ -213,13 +212,16 @@ export const FluidBackground: React.FC<FluidBackgroundProps> = ({
       pointer.y += (targetPointer.y - pointer.y) * 0.06;
       pointerStrength += (targetStrength - pointerStrength) * 0.05;
 
-      gl!.useProgram(program);
-      gl!.uniform2f(uResolution, canvas!.width, canvas!.height);
-      gl!.uniform1f(uTime, prefersReducedMotion ? ((now - start) / 1000) * 0.2 : (now - start) / 1000);
-      gl!.uniform2f(uPointer, pointer.x, pointer.y);
-      gl!.uniform1f(uPointerStrength, pointerStrength);
-      gl!.uniform1f(uIntensity, intensity);
-      gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+      gl.useProgram(program);
+      gl.uniform2f(uResolution, canvas!.width, canvas!.height);
+      gl.uniform1f(
+        uTime,
+        prefersReducedMotion ? ((now - start) / 1000) * 0.2 : (now - start) / 1000
+      );
+      gl.uniform2f(uPointer, pointer.x, pointer.y);
+      gl.uniform1f(uPointerStrength, pointerStrength);
+      gl.uniform1f(uIntensity, intensity);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     raf = requestAnimationFrame(render);
 
