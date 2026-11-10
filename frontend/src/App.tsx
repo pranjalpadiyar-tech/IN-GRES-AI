@@ -16,7 +16,6 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AdminPage } from './pages/AdminPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { DesignerPortfolioPage } from './pages/DesignerPortfolioPage';
 
 // Protected Route Guard
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -73,9 +72,6 @@ export const App: React.FC = () => {
             {/* Document Library & PDF Summarizer */}
             <Route path="/documents" element={<DocumentsPage />} />
             <Route path="/summarizer" element={<SummarizerPage />} />
-            
-            {/* Brand & Graphic Designer Monograph Portfolio */}
-            <Route path="/portfolio" element={<DesignerPortfolioPage />} />
             
             {/* Authentication */}
             <Route path="/login" element={<LoginPage />} />

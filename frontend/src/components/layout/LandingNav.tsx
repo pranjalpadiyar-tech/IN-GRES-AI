@@ -11,15 +11,12 @@ export const LandingNav: React.FC = () => {
 
   const navLinks = [
     { label: 'Overview', to: '/' },
-    { label: '✦ Monograph Portfolio', to: '/portfolio' },
     { label: 'AI Assistant', to: '/chat' },
+    { label: 'Groundwater Analytics', to: '/analytics' },
     { label: 'GIS Explorer', to: '/map' },
-    { label: 'Analytics', to: '/analytics' },
-    { label: 'Chromatics', to: '/#swatches' },
-    { label: 'Specimens', to: '/#specimens' },
-    { label: 'Lectures', to: '/#talks' },
+    { label: 'Research & Reports', to: '/documents' },
     { label: 'Trusted Sources', to: '/#sources' },
-    { label: 'Contact', to: '/#contact' },
+    { label: 'About', to: '/#about' },
   ];
 
   const handleNavClick = (to: string) => {
