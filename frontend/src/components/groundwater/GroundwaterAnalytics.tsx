@@ -184,16 +184,17 @@ export const GroundwaterAnalytics: React.FC = () => {
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trendData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#242725" />
-                <XAxis dataKey="year" stroke="#9B9B9B" fontSize={11} tickLine={false} />
-                <YAxis stroke="#9B9B9B" fontSize={11} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                <XAxis dataKey="year" stroke="#64748B" fontSize={11} tickLine={false} />
+                <YAxis stroke="#64748B" fontSize={11} tickLine={false} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#191B19',
-                    border: '1px solid #242725',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #E2E8F0',
                     borderRadius: '8px',
                     fontSize: '11px',
-                    color: '#E0E0D7',
+                    color: '#1E293B',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
@@ -201,17 +202,17 @@ export const GroundwaterAnalytics: React.FC = () => {
                   type="monotone"
                   dataKey="waterLevelMbgl"
                   name="Avg Water Depth (mbgl)"
-                  stroke="#65D8E8"
+                  stroke="#2563EB"
                   strokeWidth={2}
-                  dot={{ r: 3, fill: '#65D8E8' }}
+                  dot={{ r: 3, fill: '#2563EB' }}
                 />
                 <Line
                   type="monotone"
                   dataKey="extractionPct"
                   name="Extraction Stage (%)"
-                  stroke="#E7B66B"
+                  stroke="#D97706"
                   strokeWidth={2}
-                  dot={{ r: 3, fill: '#E7B66B' }}
+                  dot={{ r: 3, fill: '#D97706' }}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -243,11 +244,12 @@ export const GroundwaterAnalytics: React.FC = () => {
                 <Tooltip
                   formatter={(val: any) => `${val}%`}
                   contentStyle={{
-                    backgroundColor: '#191B19',
-                    border: '1px solid #242725',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #E2E8F0',
                     borderRadius: '8px',
                     fontSize: '11px',
-                    color: '#E0E0D7',
+                    color: '#1E293B',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
                   }}
                 />
               </PieChart>
@@ -299,25 +301,26 @@ export const GroundwaterAnalytics: React.FC = () => {
               <CartesianGrid strokeDasharray="3 3" stroke="#242725" />
               <XAxis
                 dataKey="state"
-                stroke="#9B9B9B"
+                stroke="#64748B"
                 fontSize={10}
                 interval={0}
                 angle={-25}
                 textAnchor="end"
               />
-              <YAxis stroke="#9B9B9B" fontSize={11} tickLine={false} />
+              <YAxis stroke="#64748B" fontSize={11} tickLine={false} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#191B19',
-                  border: '1px solid #242725',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E2E8F0',
                   borderRadius: '8px',
                   fontSize: '11px',
-                  color: '#E0E0D7',
+                  color: '#1E293B',
+                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
                 }}
               />
               <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '16px' }} />
-              <Bar dataKey="total_recharge_bcm" name="Total Recharge (BCM)" fill="#65D8E8" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="total_extraction_bcm" name="Total Extraction (BCM)" fill="#EF7777" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="total_recharge_bcm" name="Total Recharge (BCM)" fill="#2563EB" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="total_extraction_bcm" name="Total Extraction (BCM)" fill="#DC2626" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

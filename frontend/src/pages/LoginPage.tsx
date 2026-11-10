@@ -1,70 +1,64 @@
 import React, { useState } from 'react';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AuthShell } from '../components/auth/AuthShell';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
   const { login } = useAuth();
-
-  const nextPath = searchParams.get('redirect') || searchParams.get('next') || '/chat';
-  const oauthError = searchParams.get('error');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(
-    searchParams.get('expired')
-      ? 'Your session has expired. Please sign in again.'
-      : oauthError || null
-  );
+
+  const from = (location.state as any)?.from?.pathname || '/chat';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
     if (!email.trim() || !password) {
-      setError('Please enter your email/username and password.');
+      setError('Please enter both your identifier and password.');
       return;
     }
 
     setLoading(true);
     try {
       await login(email.trim(), password, rememberMe);
-      navigate(nextPath);
+      navigate(from, { replace: true });
     } catch (err: any) {
-      setError(
-        err.response?.data?.detail ||
-          err.response?.data?.error ||
-          'Unable to sign in. Please verify your credentials.'
-      );
+      const msg =
+        err?.response?.data?.detail ||
+        (typeof err?.message === 'string' ? err.message : 'Invalid credentials. Please verify your details.');
+      setError(msg);
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleClick = () => {
-    window.location.href = `/api/v1/auth/google?redirect=${encodeURIComponent(nextPath)}`;
+    setError('Institutional Google Workspace SSO is currently managed by IT administrators.');
   };
 
   return (
     <AuthShell
-      title="Welcome back"
-      subtitle="Enter your credentials to continue to IN-GRES AI"
+      title="Sign in to your account"
+      subtitle="Access your conversation history, saved reports, and groundwater analytics"
     >
       {error && (
-        <div className="mb-5 rounded-xl border border-[#ef7777]/30 bg-[#ef7777]/10 px-4 py-3 text-sm text-[#f0a3a3] animate-fade-in">
+        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-status-error animate-fade-in">
           {error}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
-          <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-[#9b9b9b]">
+          <label htmlFor="email" className="mb-1.5 block text-xs font-semibold text-ink-secondary">
             Email address or username
           </label>
           <input
@@ -73,19 +67,19 @@ export const LoginPage: React.FC = () => {
             autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#e0e0d7] outline-none transition placeholder:text-[#616162] focus:border-[#65d8e8]/50 focus:ring-2 focus:ring-[#65d8e8]/20"
-            placeholder="admin or you@example.com"
+            className="w-full rounded-xl border border-surface-border bg-surface-elevated px-4 py-2.5 text-xs text-ink-primary outline-none transition placeholder:text-ink-muted focus:border-secondary focus:bg-white focus:ring-2 focus:ring-secondary/15"
+            placeholder="admin or user@domain.gov.in"
           />
         </div>
 
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <label htmlFor="password" className="block text-xs font-medium text-[#9b9b9b]">
+            <label htmlFor="password" className="block text-xs font-semibold text-ink-secondary">
               Password
             </label>
             <Link
               to="/forgot-password"
-              className="text-xs font-medium text-[#65d8e8] hover:underline"
+              className="text-xs font-semibold text-secondary hover:underline"
             >
               Forgot password?
             </Link>
@@ -97,13 +91,13 @@ export const LoginPage: React.FC = () => {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 pr-11 text-sm text-[#e0e0d7] outline-none transition placeholder:text-[#616162] focus:border-[#65d8e8]/50 focus:ring-2 focus:ring-[#65d8e8]/20"
+              className="w-full rounded-xl border border-surface-border bg-surface-elevated px-4 py-2.5 pr-11 text-xs text-ink-primary outline-none transition placeholder:text-ink-muted focus:border-secondary focus:bg-white focus:ring-2 focus:ring-secondary/15"
               placeholder="••••••••"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#616162] hover:text-[#9b9b9b] p-1"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary p-1"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -111,62 +105,62 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
-        <label className="flex items-center gap-2 text-sm text-[#9b9b9b] cursor-pointer">
+        <label className="flex items-center gap-2 text-xs text-ink-secondary cursor-pointer">
           <input
             type="checkbox"
             checked={rememberMe}
             onChange={(e) => setRememberMe(e.target.checked)}
-            className="h-4 w-4 rounded border-white/20 bg-white/5 accent-[#65d8e8]"
+            className="h-4 w-4 rounded border-surface-border text-secondary focus:ring-secondary accent-secondary"
           />
-          Remember me
+          Remember my session
         </label>
 
         <button
           type="submit"
           disabled={loading}
-          className="flex w-full items-center justify-center gap-2 rounded-full bg-[#e0e0d7] px-4 py-3 text-sm font-semibold text-[#080909] transition hover:bg-white disabled:opacity-60 shadow-md"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-primary-dark disabled:opacity-60 shadow-subtle"
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-          <span>Sign in</span>
+          <span>Sign In</span>
         </button>
       </form>
 
-      <div className="my-6 flex items-center gap-3">
-        <div className="h-px flex-1 bg-white/10" />
-        <span className="text-xs uppercase tracking-wider text-[#616162]">OR</span>
-        <div className="h-px flex-1 bg-white/10" />
+      <div className="my-5 flex items-center gap-3">
+        <div className="h-px flex-1 bg-surface-border" />
+        <span className="text-[10px] uppercase font-bold tracking-wider text-ink-muted">OR</span>
+        <div className="h-px flex-1 bg-surface-border" />
       </div>
 
       <button
         type="button"
         onClick={handleGoogleClick}
-        className="flex w-full items-center justify-center gap-3 rounded-full border border-white/15 bg-white/[0.03] px-4 py-3 text-sm font-medium text-[#e0e0d7] transition hover:bg-white/10"
+        className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-surface-border bg-surface px-4 py-2.5 text-xs font-medium text-ink-primary transition hover:bg-surface-elevated"
       >
         <svg className="h-4 w-4" viewBox="0 0 48 48">
           <path
-            fill="#FFC107"
-            d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.6-6 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.5z"
+            fill="#EA4335"
+            d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
           />
           <path
-            fill="#FF3D00"
-            d="M6.3 14.7l6.6 4.8C14.7 15.9 19 13 24 13c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4c-7.4 0-13.8 4.1-17.1 10.1z"
+            fill="#4285F4"
+            d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
           />
           <path
-            fill="#4CAF50"
-            d="M24 44c5.5 0 10.4-1.9 14.1-5.1l-6.5-5.5C29.6 35 26.9 36 24 36c-5.3 0-9.7-3.4-11.3-8.1l-6.5 5C9.1 39.9 16 44 24 44z"
+            fill="#FBBC05"
+            d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
           />
           <path
-            fill="#1976D2"
-            d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.4l6.5 5.5C40.5 36.5 44 30.9 44 24c0-1.3-.1-2.7-.4-3.5z"
+            fill="#34A853"
+            d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
           />
         </svg>
-        <span>Continue with Google</span>
+        <span>Sign in with Google Workspace</span>
       </button>
 
-      <p className="mt-7 text-center text-sm text-[#9b9b9b]">
+      <p className="mt-5 text-center text-xs text-ink-secondary">
         Don&apos;t have an account?{' '}
-        <Link to="/signup" className="font-medium text-[#65d8e8] hover:underline">
-          Create one
+        <Link to="/signup" className="font-semibold text-secondary hover:underline">
+          Create account
         </Link>
       </p>
     </AuthShell>

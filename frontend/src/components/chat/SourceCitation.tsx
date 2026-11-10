@@ -12,45 +12,49 @@ export const SourceCitation: React.FC<SourceCitationProps> = ({ citations }) => 
   if (!citations || citations.length === 0) return null;
 
   return (
-    <div className="mt-3 pt-3 border-t border-surface-border text-xs">
+    <div className="mt-4 pt-3 border-t border-surface-border text-xs">
       <button
         onClick={() => setExpanded(!expanded)}
-        className="flex items-center gap-1.5 text-water hover:text-water/80 font-medium transition-colors"
+        className="flex items-center gap-2 text-primary hover:text-secondary font-medium transition-colors py-1 focus:outline-none"
       >
-        <BookOpen className="w-3.5 h-3.5" />
-        <span>
-          {citations.length} Verified Source Citation{citations.length > 1 ? 's' : ''} (CGWB)
+        <BookOpen className="w-4 h-4 text-secondary shrink-0" />
+        <span className="font-semibold">
+          {citations.length} Verified Source Citation{citations.length > 1 ? 's' : ''} (CGWB Official)
         </span>
-        {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
       </button>
 
       {expanded && (
-        <div className="mt-2.5 space-y-2">
+        <div className="mt-3 space-y-2.5 animate-fade-in">
           {citations.map((c, idx) => (
             <div
               key={idx}
-              className="p-2.5 rounded-lg bg-surface border border-surface-border text-ink-primary"
+              className="p-3 rounded-xl bg-surface-elevated border border-surface-border text-ink-primary"
             >
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-semibold text-ink-primary">{c.title}</span>
+              <div className="flex items-start justify-between gap-3">
+                <span className="font-semibold text-xs text-primary leading-tight">
+                  {c.title}
+                </span>
                 {c.url && (
                   <a
                     href={c.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-water hover:underline flex items-center gap-1 shrink-0 text-[11px]"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-secondary hover:underline shrink-0"
                   >
                     <span>Official Portal</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 )}
               </div>
-              <p className="text-[11px] text-ink-muted mt-0.5">
+              <p className="text-[11px] text-ink-secondary mt-1">
                 {c.organization} {c.page ? `• Page ${c.page}` : ''}
               </p>
-              <blockquote className="mt-1.5 pl-2 border-l-2 border-water/40 italic text-ink-secondary text-[11px]">
-                "{c.excerpt}"
-              </blockquote>
+              {c.excerpt && (
+                <blockquote className="mt-2 pl-2.5 border-l-2 border-secondary/60 text-ink-secondary text-[11px] italic bg-white/60 py-1 rounded-r">
+                  "{c.excerpt}"
+                </blockquote>
+              )}
             </div>
           ))}
         </div>

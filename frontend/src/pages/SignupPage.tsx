@@ -105,49 +105,49 @@ export const SignupPage: React.FC = () => {
       subtitle="Start exploring groundwater data and AI-assisted hydrogeology"
     >
       {error && (
-        <div className="mb-5 rounded-xl border border-[#ef7777]/30 bg-[#ef7777]/10 px-4 py-3 text-sm text-[#f0a3a3] animate-fade-in">
+        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-status-error animate-fade-in">
           {error}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#9b9b9b]">Full name</label>
+          <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">Full name</label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#e0e0d7] outline-none transition placeholder:text-[#616162] focus:border-[#65d8e8]/50 focus:ring-2 focus:ring-[#65d8e8]/20"
+            className="w-full rounded-xl border border-surface-border bg-surface-elevated px-4 py-2.5 text-xs text-ink-primary outline-none transition placeholder:text-ink-muted focus:border-secondary focus:bg-white focus:ring-2 focus:ring-secondary/15"
             placeholder="Dr. Rajesh Verma"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#9b9b9b]">Email address</label>
+          <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">Email address</label>
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#e0e0d7] outline-none transition placeholder:text-[#616162] focus:border-[#65d8e8]/50 focus:ring-2 focus:ring-[#65d8e8]/20"
-            placeholder="you@example.com"
+            className="w-full rounded-xl border border-surface-border bg-surface-elevated px-4 py-2.5 text-xs text-ink-primary outline-none transition placeholder:text-ink-muted focus:border-secondary focus:bg-white focus:ring-2 focus:ring-secondary/15"
+            placeholder="you@domain.gov.in"
           />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#9b9b9b]">Password</label>
+            <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">Password</label>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 pr-10 text-sm text-[#e0e0d7] outline-none transition placeholder:text-[#616162] focus:border-[#65d8e8]/50 focus:ring-2 focus:ring-[#65d8e8]/20"
+                className="w-full rounded-xl border border-surface-border bg-surface-elevated px-4 py-2.5 pr-10 text-xs text-ink-primary outline-none transition placeholder:text-ink-muted focus:border-secondary focus:bg-white focus:ring-2 focus:ring-secondary/15"
                 placeholder="••••••••"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#616162] hover:text-[#9b9b9b] p-1"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary p-1"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -155,14 +155,14 @@ export const SignupPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#9b9b9b]">
+            <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
               Confirm password
             </label>
             <input
               type={showPassword ? 'text' : 'password'}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#e0e0d7] outline-none transition placeholder:text-[#616162] focus:border-[#65d8e8]/50 focus:ring-2 focus:ring-[#65d8e8]/20"
+              className="w-full rounded-xl border border-surface-border bg-surface-elevated px-4 py-2.5 text-xs text-ink-primary outline-none transition placeholder:text-ink-muted focus:border-secondary focus:bg-white focus:ring-2 focus:ring-secondary/15"
               placeholder="••••••••"
             />
           </div>
@@ -170,11 +170,11 @@ export const SignupPage: React.FC = () => {
 
         {password && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-[#9b9b9b]">
+            <div className="flex items-center justify-between text-xs text-ink-secondary">
               <span>Password strength</span>
               <span style={{ color: STRENGTH_COLORS[strength] }}>{STRENGTH_LABELS[strength]}</span>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
               <div
                 className="h-full transition-all duration-300"
                 style={{
@@ -188,16 +188,16 @@ export const SignupPage: React.FC = () => {
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#9b9b9b]">
+            <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
               Preferred language
             </label>
             <select
               value={preferredLanguage}
               onChange={(e) => setPreferredLanguage(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3 text-sm text-[#e0e0d7] outline-none focus:border-[#65d8e8]/50"
+              className="w-full rounded-xl border border-surface-border bg-surface-elevated px-3 py-2.5 text-xs text-ink-primary outline-none focus:border-secondary"
             >
               {INDIAN_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code} className="bg-[#111312] text-[#e0e0d7]">
+                <option key={lang.code} value={lang.code} className="bg-surface text-ink-primary">
                   {lang.name} ({lang.nativeName})
                 </option>
               ))}
@@ -205,32 +205,32 @@ export const SignupPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#9b9b9b]">
-              Organization <span className="text-[#616162]">(opt.)</span>
+            <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
+              Organization <span className="text-ink-muted">(opt.)</span>
             </label>
             <input
               value={organization}
               onChange={(e) => setOrganization(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#e0e0d7] outline-none transition placeholder:text-[#616162] focus:border-[#65d8e8]/50"
-              placeholder="CGWB / University"
+              className="w-full rounded-xl border border-surface-border bg-surface-elevated px-4 py-2.5 text-xs text-ink-primary outline-none transition placeholder:text-ink-muted focus:border-secondary focus:bg-white"
+              placeholder="CGWB / Ministry"
             />
           </div>
         </div>
 
-        <label className="flex items-start gap-2 text-xs text-[#9b9b9b] cursor-pointer">
+        <label className="flex items-start gap-2 text-xs text-ink-secondary cursor-pointer">
           <input
             type="checkbox"
             checked={agreeTerms}
             onChange={(e) => setAgreeTerms(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-white/20 bg-white/5 accent-[#65d8e8]"
+            className="mt-0.5 h-4 w-4 rounded border-surface-border text-secondary focus:ring-secondary accent-secondary"
           />
           <span>
             I agree to the{' '}
-            <Link to="/" className="text-[#65d8e8] underline">
+            <Link to="/" className="text-secondary font-semibold underline">
               Terms of Service
             </Link>{' '}
             and acknowledge the{' '}
-            <Link to="/" className="text-[#65d8e8] underline">
+            <Link to="/" className="text-secondary font-semibold underline">
               Privacy Policy
             </Link>
             .
@@ -240,23 +240,23 @@ export const SignupPage: React.FC = () => {
         <button
           type="submit"
           disabled={loading}
-          className="flex w-full items-center justify-center gap-2 rounded-full bg-[#e0e0d7] px-4 py-3 text-sm font-semibold text-[#080909] transition hover:bg-white disabled:opacity-60 shadow-md"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-primary-dark disabled:opacity-60 shadow-subtle"
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-          <span>Create account</span>
+          <span>Create Account</span>
         </button>
       </form>
 
-      <div className="my-6 flex items-center gap-3">
-        <div className="h-px flex-1 bg-white/10" />
-        <span className="text-xs uppercase tracking-wider text-[#616162]">OR</span>
-        <div className="h-px flex-1 bg-white/10" />
+      <div className="my-5 flex items-center gap-3">
+        <div className="h-px flex-1 bg-surface-border" />
+        <span className="text-[10px] uppercase font-bold tracking-wider text-ink-muted">OR</span>
+        <div className="h-px flex-1 bg-surface-border" />
       </div>
 
       <button
         type="button"
         onClick={handleGoogleClick}
-        className="flex w-full items-center justify-center gap-3 rounded-full border border-white/15 bg-white/[0.03] px-4 py-3 text-sm font-medium text-[#e0e0d7] transition hover:bg-white/10"
+        className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-surface-border bg-surface px-4 py-2.5 text-xs font-medium text-ink-primary transition hover:bg-surface-elevated"
       >
         <svg className="h-4 w-4" viewBox="0 0 48 48">
           <path

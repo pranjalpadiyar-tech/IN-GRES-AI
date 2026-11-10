@@ -5,7 +5,7 @@ import {
   ThumbsUp,
   ThumbsDown,
   RotateCcw,
-  Droplets,
+  ShieldCheck,
   User,
 } from 'lucide-react';
 import { Message } from '../../types';
@@ -35,22 +35,46 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
 
   const isUser = message.role === 'user';
 
-  // Render markdown-like formatting (headers, bullet points, bold, quotes, tables)
+  // Format inline markdown (bold, code, links)
+  const formatInline = (text: string) => {
+    let formatted = text.replace(
+      /\*\*(.*?)\*\*/g,
+      '<strong class="text-ink-primary font-semibold">$1</strong>'
+    );
+    formatted = formatted.replace(
+      /\*(.*?)\*/g,
+      '<em class="text-ink-secondary">$1</em>'
+    );
+    formatted = formatted.replace(
+      /`([^`]+)`/g,
+      '<code class="px-1.5 py-0.5 rounded bg-surface-elevated font-mono text-[12px] text-primary border border-surface-border">$1</code>'
+    );
+    return formatted;
+  };
+
+  // Structured content renderer with enterprise typography
   const renderFormattedContent = (content: string) => {
     const lines = content.split('\n');
     return lines.map((line, idx) => {
-      // Headers
+      // H3 Headings
       if (line.startsWith('### ')) {
         return (
-          <h3 key={idx} className="text-sm font-bold text-ink-primary mt-3 mb-1.5 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-water"></span>
-            {line.replace('### ', '')}
+          <h3
+            key={idx}
+            className="text-sm font-bold text-primary mt-4 mb-2 flex items-center gap-2 tracking-tight"
+          >
+            <span className="w-1.5 h-3.5 rounded-sm bg-secondary shrink-0" />
+            <span>{line.replace('### ', '')}</span>
           </h3>
         );
       }
+      // H4 Headings
       if (line.startsWith('#### ')) {
         return (
-          <h4 key={idx} className="text-xs font-semibold text-water mt-2 mb-1">
+          <h4
+            key={idx}
+            className="text-xs font-semibold text-primary mt-3 mb-1.5 tracking-tight uppercase"
+          >
             {line.replace('#### ', '')}
           </h4>
         );
@@ -60,7 +84,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
         return (
           <div
             key={idx}
-            className="my-2 p-2.5 rounded-lg bg-surface border-l-2 border-water/60 text-ink-secondary text-xs italic"
+            className="my-2 p-3 rounded-lg bg-surface-elevated border-l-4 border-secondary text-ink-secondary text-xs italic leading-relaxed"
           >
             {line.replace('> ', '')}
           </div>
@@ -70,17 +94,23 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
       if (line.startsWith('* ') || line.startsWith('- ')) {
         const item = line.slice(2);
         return (
-          <div key={idx} className="flex items-start gap-2 my-1 pl-2 text-xs text-ink-primary">
-            <span className="w-1 h-1 rounded-full bg-water/60 mt-1.5 shrink-0" />
-            <span dangerouslySetInnerHTML={{ __html: formatInline(item) }} />
+          <div key={idx} className="flex items-start gap-2.5 my-1.5 pl-2 text-xs sm:text-sm text-ink-primary">
+            <span className="w-1.5 h-1.5 rounded-full bg-secondary mt-2 shrink-0" />
+            <span
+              className="leading-relaxed"
+              dangerouslySetInnerHTML={{ __html: formatInline(item) }}
+            />
           </div>
         );
       }
       // Numbered lists
       if (/^\d+\.\s/.test(line)) {
         return (
-          <div key={idx} className="my-1 pl-2 text-xs text-ink-primary flex items-start gap-1.5">
-            <span dangerouslySetInnerHTML={{ __html: formatInline(line) }} />
+          <div key={idx} className="my-1.5 pl-2 text-xs sm:text-sm text-ink-primary flex items-start gap-2">
+            <span
+              className="leading-relaxed"
+              dangerouslySetInnerHTML={{ __html: formatInline(line) }}
+            />
           </div>
         );
       }
@@ -88,121 +118,138 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
       if (!line.trim()) {
         return <div key={idx} className="h-2" />;
       }
-      // Normal paragraphs
+      // Standard paragraphs
       return (
         <p
           key={idx}
-          className="text-xs text-ink-primary leading-relaxed my-1"
+          className="text-xs sm:text-sm text-ink-primary leading-relaxed my-1"
           dangerouslySetInnerHTML={{ __html: formatInline(line) }}
         />
       );
     });
   };
 
-  const formatInline = (text: string) => {
-    // Bold
-    let formatted = text.replace(/\*\*(.*?)\*\*/g, '<strong class="text-ink-primary font-semibold">$1</strong>');
-    // Italics
-    formatted = formatted.replace(/\*(.*?)\*/g, '<em class="text-ink-secondary">$1</em>');
-    // Code blocks
-    formatted = formatted.replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-surface-elevated font-mono text-[11px] text-water">$1</code>');
-    return formatted;
-  };
-
   return (
     <div
-      className={`py-4 px-4 sm:px-6 flex gap-3 transition-colors ${
-        isUser ? 'bg-transparent' : 'bg-surface/40 border-y border-surface-border/50'
+      className={`rounded-2xl transition-all ${
+        isUser
+          ? 'bg-surface-elevated border border-surface-border p-4 sm:p-5 ml-auto max-w-2xl'
+          : 'bg-surface border border-surface-border shadow-card p-4 sm:p-6'
       }`}
     >
-      {/* Avatar */}
-      <div className="shrink-0 mt-0.5">
-        {isUser ? (
-          <div className="w-7 h-7 rounded-full bg-surface-elevated border border-surface-border flex items-center justify-center text-ink-secondary">
-            <User className="w-3.5 h-3.5" />
+      {/* Message Header */}
+      <div className="flex items-center justify-between mb-3 pb-2 border-b border-surface-border/60">
+        <div className="flex items-center gap-2.5">
+          <div
+            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+              isUser
+                ? 'bg-surface border border-surface-border text-ink-secondary'
+                : 'bg-primary text-white shadow-subtle'
+            }`}
+          >
+            {isUser ? <User className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
           </div>
-        ) : (
-          <div className="w-7 h-7 rounded-full bg-water/10 border border-water/30 flex items-center justify-center text-water shadow-[0_0_10px_rgba(101,216,232,0.15)]">
-            <Droplets className="w-3.5 h-3.5" />
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-xs text-ink-primary">
+                {isUser ? 'You' : 'INGRES Assistant'}
+              </span>
+              {!isUser && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-secondary-subtle text-secondary border border-water-border">
+                  Official CGWB RAG
+                </span>
+              )}
+            </div>
           </div>
+        </div>
+
+        {/* Message Timestamp */}
+        {message.created_at && (
+          <span className="text-[11px] text-ink-muted">
+            {new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </span>
         )}
       </div>
 
-      {/* Message Body */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-1">
-          <span className="font-semibold text-xs text-ink-primary">
-            {isUser ? 'You' : 'IN-GRES AI'}
-          </span>
-          {!isUser && (
-            <span className="text-[10px] text-water font-mono bg-water/10 px-1.5 py-0.5 rounded">
-              CGWB RAG
+      {/* Message Content */}
+      <div className="space-y-1">
+        {!message.content && isStreaming ? (
+          <div className="flex items-center gap-2.5 py-3 text-xs sm:text-sm text-ink-secondary">
+            <span className="flex h-2 w-2 relative">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-secondary"></span>
             </span>
-          )}
-        </div>
-
-        <div className="space-y-1">
-          {!message.content && isStreaming ? (
-            <div className="flex items-center gap-2 text-xs text-ink-muted py-1">
-              <span className="w-2 h-2 rounded-full bg-water animate-ping" />
-              <span>Synthesizing CGWB groundwater intelligence...</span>
-            </div>
-          ) : (
-            renderFormattedContent(message.content)
-          )}
-          {isStreaming && message.content && (
-            <span className="inline-block w-1.5 h-3.5 bg-water animate-pulse align-middle ml-1" />
-          )}
-        </div>
-
-        {/* Citations */}
-        {!isUser && message.citations && message.citations.length > 0 && (
-          <SourceCitation citations={message.citations} />
+            <span className="font-medium">Looking for relevant information...</span>
+          </div>
+        ) : (
+          renderFormattedContent(message.content)
         )}
+        {isStreaming && message.content && (
+          <span className="inline-block w-1.5 h-4 bg-secondary animate-pulse align-middle ml-1 rounded-sm" />
+        )}
+      </div>
 
-        {/* Action Controls for Assistant Messages */}
-        {!isUser && !isStreaming && (
-          <div className="flex items-center gap-2 mt-3 pt-2">
+      {/* Verified Source Citations */}
+      {!isUser && message.citations && message.citations.length > 0 && (
+        <SourceCitation citations={message.citations} />
+      )}
+
+      {/* Action Toolbar for Assistant Messages */}
+      {!isUser && !isStreaming && (
+        <div className="flex items-center justify-between mt-4 pt-3 border-t border-surface-border text-xs text-ink-muted">
+          <div className="flex items-center gap-1.5">
             <button
               onClick={handleCopy}
-              className="flex items-center gap-1 text-[11px] text-ink-muted hover:text-ink-primary transition-colors p-1 rounded hover:bg-surface-elevated"
-              title="Copy to clipboard"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-surface-border bg-surface hover:bg-surface-elevated text-ink-secondary hover:text-ink-primary transition-colors"
+              title="Copy response to clipboard"
             >
-              {copied ? <Check className="w-3 h-3 text-status-success" /> : <Copy className="w-3 h-3" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
-
-            <button
-              onClick={() => handleFeedback(1)}
-              className={`p-1 rounded hover:bg-surface-elevated transition-colors ${
-                localFeedback === 1 ? 'text-status-success' : 'text-ink-muted hover:text-ink-primary'
-              }`}
-              title="Accurate & helpful"
-            >
-              <ThumbsUp className="w-3 h-3" />
-            </button>
-
-            <button
-              onClick={() => handleFeedback(-1)}
-              className={`p-1 rounded hover:bg-surface-elevated transition-colors ${
-                localFeedback === -1 ? 'text-status-error' : 'text-ink-muted hover:text-ink-primary'
-              }`}
-              title="Inaccurate or insufficient"
-            >
-              <ThumbsDown className="w-3 h-3" />
+              {copied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-status-success" />
+                  <span className="text-status-success font-medium">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copy</span>
+                </>
+              )}
             </button>
 
             <button
               onClick={() => sendMessage(message.content)}
-              className="flex items-center gap-1 text-[11px] text-ink-muted hover:text-ink-primary transition-colors p-1 rounded hover:bg-surface-elevated"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-surface-border bg-surface hover:bg-surface-elevated text-ink-secondary hover:text-ink-primary transition-colors"
               title="Regenerate response"
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw className="w-3.5 h-3.5" />
               <span>Regenerate</span>
             </button>
           </div>
-        )}
-      </div>
+
+          {/* Feedback Controls */}
+          <div className="flex items-center gap-1">
+            <span className="text-[11px] mr-1 hidden sm:inline text-ink-muted">Was this helpful?</span>
+            <button
+              onClick={() => handleFeedback(1)}
+              className={`p-1.5 rounded-lg border border-surface-border hover:bg-surface-elevated transition-colors ${
+                localFeedback === 1 ? 'bg-green-50 border-green-200 text-status-success' : 'text-ink-muted hover:text-ink-primary'
+              }`}
+              title="Helpful & Accurate"
+            >
+              <ThumbsUp className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => handleFeedback(-1)}
+              className={`p-1.5 rounded-lg border border-surface-border hover:bg-surface-elevated transition-colors ${
+                localFeedback === -1 ? 'bg-red-50 border-red-200 text-status-error' : 'text-ink-muted hover:text-ink-primary'
+              }`}
+              title="Needs improvement"
+            >
+              <ThumbsDown className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

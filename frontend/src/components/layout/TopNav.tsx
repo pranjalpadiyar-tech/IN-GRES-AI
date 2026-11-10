@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Droplets, Sparkles, MessageSquarePlus, Share2, Menu } from 'lucide-react';
+import { MessageSquarePlus, Share2, Menu, ShieldCheck } from 'lucide-react';
 import { useChat } from '../../context/ChatContext';
 import { useAuth } from '../../context/AuthContext';
 import { LanguageSelector } from '../common/LanguageSelector';
@@ -17,72 +17,78 @@ export const TopNav: React.FC<TopNavProps> = ({ onToggleSidebar }) => {
   const { activeConversation, createNewChat } = useChat();
 
   return (
-    <header className="h-14 border-b border-surface-border bg-surface/80 backdrop-blur-md px-4 flex items-center justify-between z-20 shrink-0">
-      <div className="flex items-center gap-3">
+    <header className="h-14 border-b border-surface-border bg-surface px-4 flex items-center justify-between z-20 shrink-0">
+      <div className="flex items-center gap-3 min-w-0">
         {onToggleSidebar && (
           <button
             onClick={onToggleSidebar}
-            className="md:hidden p-1.5 rounded-lg text-ink-muted hover:text-ink-primary hover:bg-surface-elevated"
+            className="md:hidden p-1.5 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-surface-elevated transition-colors"
             title="Toggle Menu"
+            aria-label="Toggle Menu"
           >
             <Menu className="w-5 h-5" />
           </button>
         )}
-        <div className="flex items-center gap-2">
-          <Droplets className="w-4 h-4 text-water" />
-          <h1 className="font-semibold text-sm text-ink-primary truncate max-w-xs md:max-w-md">
-            {activeConversation ? activeConversation.title : 'IN-GRES AI Groundwater Assistant'}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-primary text-white flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4 h-4" />
+          </div>
+          <h1 className="font-bold text-sm text-ink-primary truncate max-w-xs md:max-w-md">
+            {activeConversation ? activeConversation.title : 'INGRES Virtual Assistant'}
           </h1>
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5">
-        {/* Model Indicator Badge */}
-        <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-water/10 border border-water/20 text-water text-[11px] font-mono">
-          <Sparkles className="w-3 h-3 text-water" />
-          <span>IN-GRES Grounded RAG</span>
+      <div className="flex items-center gap-2 sm:gap-2.5">
+        {/* Verification Status Pill */}
+        <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-secondary text-[11px] font-medium">
+          <span className="w-1.5 h-1.5 rounded-full bg-status-success animate-pulse" />
+          <span>CGWB Verified Data</span>
         </div>
 
-        {/* New Chat Shortcut */}
+        {/* New Conversation Shortcut */}
         <button
           onClick={() => {
             createNewChat();
             navigate('/chat');
           }}
-          className="p-1.5 rounded-lg text-ink-muted hover:text-ink-primary hover:bg-surface-elevated transition-colors"
-          title="New Chat"
+          className="p-1.5 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-surface-elevated transition-colors"
+          title="New Conversation"
+          aria-label="New Conversation"
         >
           <MessageSquarePlus className="w-4 h-4" />
         </button>
 
-        {/* Share Button */}
+        {/* Share Link Shortcut */}
         <button
           onClick={() => {
             navigator.clipboard.writeText(window.location.href);
             alert('Conversation link copied to clipboard!');
           }}
-          className="hidden md:flex p-1.5 rounded-lg text-ink-muted hover:text-ink-primary hover:bg-surface-elevated transition-colors"
+          className="hidden md:flex p-1.5 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-surface-elevated transition-colors"
           title="Share Conversation"
+          aria-label="Share Conversation"
         >
           <Share2 className="w-4 h-4" />
         </button>
 
-        {/* Language Selector */}
+        {/* Language Selector (22 Official Indian Languages) */}
         <LanguageSelector compact />
 
-        {/* User Avatar */}
+        {/* User Account / Sign In */}
         {user ? (
           <button
             onClick={() => navigate('/settings')}
-            className="w-7 h-7 rounded-full bg-surface-elevated border border-surface-border flex items-center justify-center text-xs font-bold text-water hover:border-water/40 transition-colors"
+            className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center text-xs font-bold hover:bg-primary-dark transition-colors shadow-subtle"
             title="Account Settings"
+            aria-label="Account Settings"
           >
             {user.name.charAt(0).toUpperCase()}
           </button>
         ) : (
           <button
             onClick={() => navigate('/login')}
-            className="text-xs px-2.5 py-1 rounded-lg bg-surface-elevated border border-surface-border text-ink-primary hover:border-water/40 transition-colors"
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-primary text-white hover:bg-primary-dark transition-colors shadow-subtle"
           >
             Sign In
           </button>

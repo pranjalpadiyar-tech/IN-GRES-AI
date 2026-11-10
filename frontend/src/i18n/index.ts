@@ -39,12 +39,12 @@ export const INDIAN_LANGUAGES: LanguageMeta[] = [
 ];
 
 const enTranslations = {
-  app_name: 'IN-GRES AI',
-  tagline: 'Understand the Water Beneath India.',
-  subtitle: 'An intelligent groundwater assistant for exploring water resources, understanding historical trends, and discovering verified scientific information.',
+  app_name: 'INGRES Virtual Assistant',
+  tagline: 'Official Groundwater Intelligence Virtual Assistant',
+  subtitle: 'Reliable, human-centered groundwater resources information powered by the Central Ground Water Board (CGWB) & IN-GRES.',
   nav: {
-    new_chat: 'New Chat',
-    search_chats: 'Search Chats...',
+    new_chat: 'New Conversation',
+    search_chats: 'Search conversations...',
     analytics: 'Groundwater Analytics',
     gis_map: 'Interactive GIS Map',
     documents: 'Document Library',
@@ -56,37 +56,40 @@ const enTranslations = {
     signup: 'Create Account',
   },
   chat: {
-    welcome_title: "Hello! I'm IN-GRES AI",
-    welcome_subtitle: 'Your intelligent groundwater research assistant for India.',
+    welcome_title: 'Hello! Welcome to INGRES Assistant.',
+    welcome_subtitle: "I'm here to help you find information and understand INGRES services. What would you like to know?",
+    empty_state: 'Start a conversation. You can ask me anything related to INGRES.',
+    loading_state: 'Looking for relevant information...',
+    unknown_answer: "I couldn't find enough reliable information to answer that question. Try rephrasing it or asking something more specific.",
     suggested_title: 'Suggested Inquiries',
     input_placeholder: 'Ask about groundwater trends, aquifers, recharge, or state data...',
-    send: 'Send',
-    stop: 'Stop Generation',
-    copy: 'Copy Response',
+    send: 'Send message',
+    stop: 'Stop response',
+    copy: 'Copy',
     copied: 'Copied!',
     regenerate: 'Regenerate',
     sources: 'Verified CGWB Sources',
-    follow_ups: 'Related Inquiries',
+    follow_ups: 'Suggested follow-up questions',
   },
   common: {
     loading: 'Loading...',
-    save: 'Save',
+    save: 'Save changes',
     cancel: 'Cancel',
     delete: 'Delete',
-    confirm_delete: 'Are you sure you want to delete this conversation?',
+    confirm_delete: 'Are you sure you want to delete this conversation? This action cannot be undone.',
     error: 'An unexpected error occurred.',
   }
 };
 
 const hiTranslations = {
-  app_name: 'IN-GRES AI',
-  tagline: 'भारत के भूजल को गहराई से समझें।',
-  subtitle: 'जल संसाधनों के अन्वेषण, ऐतिहासिक प्रवृत्तियों को समझने और प्रामाणिक वैज्ञानिक जानकारी प्राप्त करने के लिए भारत का अग्रणी भूजल सहायक।',
+  app_name: 'INGRES वर्चुअल सहायक',
+  tagline: 'आधिकारिक भूजल सूचना सहायक',
+  subtitle: 'केंद्रीय भूजल बोर्ड (CGWB) और IN-GRES द्वारा संचालित प्रामाणिक भूजल संसाधन सूचना पोर्टल।',
   nav: {
-    new_chat: 'नई बातचीत (New Chat)',
+    new_chat: 'नई बातचीत',
     search_chats: 'बातचीत खोजें...',
-    analytics: 'भूजल विश्लेषण (Analytics)',
-    gis_map: 'इंटरैक्टिव भारत भूजल मानचित्र',
+    analytics: 'भूजल विश्लेषण',
+    gis_map: 'इंटरैक्टिव भूजल मानचित्र',
     documents: 'दस्तावेज़ लाइब्रेरी',
     summarizer: 'पीडीएफ सारांशकर्ता',
     settings: 'सेटिंग्स',
@@ -96,16 +99,19 @@ const hiTranslations = {
     signup: 'खाता बनाएं',
   },
   chat: {
-    welcome_title: 'नमस्ते! मैं IN-GRES AI हूँ',
-    welcome_subtitle: 'भारत के भूजल अनुसंधान और प्रबंधन के लिए आपका समर्पित सहायक।',
+    welcome_title: 'नमस्ते! INGRES सहायक में आपका स्वागत है।',
+    welcome_subtitle: 'मैं आपको जानकारी खोजने और INGRES सेवाओं को समझने में सहायता के लिए यहाँ हूँ। आप क्या जानना चाहेंगे?',
+    empty_state: 'बातचीत शुरू करें। आप INGRES से संबंधित कुछ भी पूछ सकते हैं।',
+    loading_state: 'प्रासंगिक जानकारी खोजी जा रही है...',
+    unknown_answer: 'मुझे इस प्रश्न का उत्तर देने के लिए पर्याप्त विश्वसनीय जानकारी नहीं मिली। कृपया पुनः प्रयास करें।',
     suggested_title: 'सुझाए गए प्रश्न',
     input_placeholder: 'भूजल प्रवृत्तियों, जलभृत, पुनर्भरण या राज्यवार स्थिति के बारे में पूछें...',
-    send: 'भेजें',
+    send: 'संदेश भेजें',
     stop: 'रोकें',
     copy: 'कॉपी करें',
     copied: 'कॉपी हो गया!',
     regenerate: 'पुनः उत्पन्न करें',
-    sources: 'प्रमाणित केंद्रीय भूजल बोर्ड (CGWB) स्रोत',
+    sources: 'प्रमाणित CGWB स्रोत',
     follow_ups: 'संबंधित प्रश्न',
   },
   common: {
@@ -119,9 +125,9 @@ const hiTranslations = {
 };
 
 const urTranslations = {
-  app_name: 'IN-GRES AI',
-  tagline: 'ہندوستان کے زیر زمین پانی کو سمجھیں۔',
-  subtitle: 'زیر زمین پانی کے وسائل، تاریخی رجحانات اور تصدیق شدہ سائنسی معلومات کی دریافت کے لیے ایک ذہین معاون۔',
+  app_name: 'INGRES ورچوئل اسسٹنٹ',
+  tagline: 'سرکاری زیر زمین پانی انٹیلی جنس معاون',
+  subtitle: 'سینٹرل گراؤنڈ واٹر بورڈ (CGWB) سے تصدیق شدہ سائنسی معلومات۔',
   nav: {
     new_chat: 'نئی گفتگو',
     search_chats: 'گفتگو تلاش کریں...',
@@ -136,8 +142,11 @@ const urTranslations = {
     signup: 'اکاؤنٹ بنائیں',
   },
   chat: {
-    welcome_title: 'خوش آمدید! میں IN-GRES AI ہوں',
-    welcome_subtitle: 'ہندوستان کے زیر زمین پانی کی تحقیق کے لیے آپ کا ذہین معاون۔',
+    welcome_title: 'خوش آمدید! INGRES اسسٹنٹ میں آپ کا خیر مقدم ہے۔',
+    welcome_subtitle: 'میں معلومات تلاش کرنے اور INGRES خدمات کو سمجھنے میں آپ کی مدد کے لیے حاضر ہوں۔ آپ کیا جاننا چاہیں گے؟',
+    empty_state: 'گفتگو شروع کریں۔ آپ INGRES سے متعلق کچھ بھی پوچھ سکتے ہیں۔',
+    loading_state: 'متعلقہ معلومات تلاش کی جا رہی ہیں...',
+    unknown_answer: 'مجھے اس سوال کا جواب دینے کے لیے کافی معتبر معلومات نہیں مل سکیں۔',
     suggested_title: 'تجویز کردہ سوالات',
     input_placeholder: 'زیر زمین پانی کے بارے میں سوال پوچھیں...',
     send: 'ارسال کریں',
@@ -158,7 +167,6 @@ const urTranslations = {
   }
 };
 
-// Auto-generate fallback resources for remaining 20 languages using native names and localized base structure
 const resources: Record<string, any> = {
   en: { translation: enTranslations },
   hi: { translation: hiTranslations },
@@ -170,11 +178,11 @@ INDIAN_LANGUAGES.forEach((lang) => {
     resources[lang.code] = {
       translation: {
         ...enTranslations,
-        app_name: 'IN-GRES AI',
+        app_name: 'INGRES Assistant',
         chat: {
           ...enTranslations.chat,
-          welcome_title: `${lang.nativeName} | IN-GRES AI`,
-          welcome_subtitle: `Groundwater intelligence assistant for India in ${lang.nativeName}.`,
+          welcome_title: `${lang.nativeName} | INGRES Assistant`,
+          welcome_subtitle: `I'm here to help you find information and understand INGRES services in ${lang.nativeName}.`,
         }
       }
     };
@@ -196,7 +204,6 @@ i18n
     },
   });
 
-// Handle RTL layout dynamically when language changes
 i18n.on('languageChanged', (lng) => {
   const langMeta = INDIAN_LANGUAGES.find((l) => l.code === lng);
   if (langMeta?.rtl) {
