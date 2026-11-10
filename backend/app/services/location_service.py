@@ -2,6 +2,7 @@ import re
 from typing import Optional, Dict, Any, List, Tuple
 from enum import Enum
 from pydantic import BaseModel
+from app.core.database import get_db
 from app.services.groundwater_service import (
     STATE_METRICS,
     NATIONAL_SUMMARY,
@@ -87,7 +88,6 @@ INDIAN_STATES_MAP: Dict[str, str] = {
     "lakshadweep": "Lakshadweep", "लक्षद्वीप": "Lakshadweep",
 }
 
-# Standalone uppercase abbreviations
 UPPERCASE_STATE_ABBRS: Dict[str, str] = {
     "MP": "Madhya Pradesh", "UP": "Uttar Pradesh", "HP": "Himachal Pradesh",
     "AP": "Andhra Pradesh", "TS": "Telangana", "TN": "Tamil Nadu",
@@ -95,7 +95,6 @@ UPPERCASE_STATE_ABBRS: Dict[str, str] = {
     "PB": "Punjab", "HR": "Haryana", "GJ": "Gujarat", "MH": "Maharashtra"
 }
 
-# Major localities / sub-areas and their parent city & state
 KNOWN_LOCALITIES: Dict[str, Dict[str, str]] = {
     # Indore localities
     "vijay nagar": {"area": "Vijay Nagar", "city": "Indore", "district": "Indore", "state": "Madhya Pradesh"},
@@ -132,7 +131,6 @@ KNOWN_LOCALITIES: Dict[str, Dict[str, str]] = {
     "मानसरोवर": {"area": "Mansarovar", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
     "vaishali nagar": {"area": "Vaishali Nagar", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
     "वैशाली नगर": {"area": "Vaishali Nagar", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
-    "amer": {"area": "Amer", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
 
     # Delhi localities
     "dwarka": {"area": "Dwarka", "city": "Delhi", "district": "South West Delhi", "state": "Delhi"},
@@ -151,7 +149,6 @@ KNOWN_LOCALITIES: Dict[str, Dict[str, str]] = {
     "koramangala": {"area": "Koramangala", "city": "Bengaluru", "district": "Bengaluru Urban", "state": "Karnataka"},
 }
 
-# Ambiguous city names in multiple states
 AMBIGUOUS_CITIES: Dict[str, List[Dict[str, str]]] = {
     "bilaspur": [
         {"city": "Bilaspur", "district": "Bilaspur", "state": "Chhattisgarh"},
@@ -198,105 +195,116 @@ HINDI_CITY_NAMES: Dict[str, str] = {
     "Gaya": "गया", "Bengaluru": "बेंगलुरु", "Hyderabad": "हैदराबाद", "Chennai": "चेन्नई",
     "Kolkata": "कोलकाता", "Ahmedabad": "अहमदाबाद", "Surat": "सूरत", "Chandigarh": "चंडीगढ़",
     "Amritsar": "अमृतसर", "Ludhiana": "लुधियाना", "Bilaspur": "बिलासपुर", "Vijay Nagar": "विजय नगर",
-    "Madhya Pradesh": "मध्य प्रदेश", "Rajasthan": "राजस्थान", "Punjab": "पंजाब", "Haryana": "हरियाणा",
-    "Uttar Pradesh": "उत्तर प्रदेश", "Bihar": "बिहार", "Maharashtra": "महाराष्ट्र", "Gujarat": "गुजरात"
+    "Madhya Pradesh": "मध्य प्रदेश", "Rajasthan": "राजस्थान", "Punjab": "पंजाब",
+    "Haryana": "हरियाणा", "Uttar Pradesh": "उत्तर प्रदेश", "Maharashtra": "महाराष्ट्र",
+    "Gujarat": "गुजरात", "Karnataka": "कर्नाटक", "Tamil Nadu": "तमिलनाडु",
+    "Telangana": "तेलंगाना", "Andhra Pradesh": "आंध्र प्रदेश", "West Bengal": "पश्चिम बंगाल",
+    "Bihar": "बिहार", "Odisha": "ओडिशा", "Kerala": "केरल", "Assam": "असम",
 }
 
 class LocationService:
     def __init__(self):
         self._cities_map: Dict[str, Dict[str, str]] = {}
-        self._build_cities_map()
-
-    def _build_cities_map(self):
-        """Index all cities and districts from SEED_STATIONS and add common Hindi & regional spellings."""
         for s in SEED_STATIONS:
             city = s.get("city")
             district = s.get("district")
             state = s.get("state")
-            if city and state:
-                key = city.lower().strip()
-                if key not in self._cities_map:
-                    self._cities_map[key] = {
-                        "city": city,
-                        "district": district or city,
-                        "state": state,
-                    }
-            if district and state:
-                d_key = district.lower().strip()
-                if d_key not in self._cities_map:
-                    self._cities_map[d_key] = {
-                        "city": city or district,
-                        "district": district,
-                        "state": state,
-                    }
+            if city:
+                self._cities_map[city.lower()] = {"city": city, "district": district, "state": state}
+            if district and district.lower() not in self._cities_map:
+                self._cities_map[district.lower()] = {"city": district, "district": district, "state": state}
 
-        # Add manual Hindi city/district mappings
-        hindi_cities = {
-            "इंदौर": ("Indore", "Indore", "Madhya Pradesh"),
-            "भोपाल": ("Bhopal", "Bhopal", "Madhya Pradesh"),
-            "उज्जैन": ("Ujjain", "Ujjain", "Madhya Pradesh"),
-            "देवास": ("Dewas", "Dewas", "Madhya Pradesh"),
-            "ग्वालियर": ("Gwalior", "Gwalior", "Madhya Pradesh"),
-            "जबलपुर": ("Jabalpur", "Jabalpur", "Madhya Pradesh"),
-            "सागर": ("Sagar", "Sagar", "Madhya Pradesh"),
-            "रीवा": ("Rewa", "Rewa", "Madhya Pradesh"),
-            "छिंदवाड़ा": ("Chhindwara", "Chhindwara", "Madhya Pradesh"),
-            "जयपुर": ("Jaipur", "Jaipur", "Rajasthan"),
-            "जोधपुर": ("Jodhpur", "Jodhpur", "Rajasthan"),
-            "कोटा": ("Kota", "Kota", "Rajasthan"),
-            "बीकानेर": ("Bikaner", "Bikaner", "Rajasthan"),
-            "अजमेर": ("Ajmer", "Ajmer", "Rajasthan"),
-            "सीकर": ("Sikar", "Sikar", "Rajasthan"),
-            "अलवर": ("Alwar", "Alwar", "Rajasthan"),
-            "दिल्ली": ("New Delhi", "Central Delhi", "Delhi"),
-            "मुंबई": ("Mumbai", "Mumbai", "Maharashtra"),
-            "पुणे": ("Pune", "Pune", "Maharashtra"),
-            "नागपुर": ("Nagpur", "Nagpur", "Maharashtra"),
-            "नासिक": ("Nashik", "Nashik", "Maharashtra"),
-            "ठाणे": ("Thane", "Thane", "Maharashtra"),
-            "लखनऊ": ("Lucknow", "Lucknow", "Uttar Pradesh"),
-            "कानपुर": ("Kanpur", "Kanpur", "Uttar Pradesh"),
-            "वाराणसी": ("Varanasi", "Varanasi", "Uttar Pradesh"),
-            "आगरा": ("Agra", "Agra", "Uttar Pradesh"),
-            "प्रयागराज": ("Prayagraj", "Prayagraj", "Uttar Pradesh"),
-            "नोएडा": ("Noida", "Gautam Buddha Nagar", "Uttar Pradesh"),
-            "गाजियाबाद": ("Ghaziabad", "Ghaziabad", "Uttar Pradesh"),
-            "पटना": ("Patna", "Patna", "Bihar"),
-            "गया": ("Gaya", "Gaya", "Bihar"),
-            "बेंगलुरु": ("Bengaluru", "Bengaluru Urban", "Karnataka"),
-            "हैदराबाद": ("Hyderabad", "Hyderabad", "Telangana"),
-            "चेन्नई": ("Chennai", "Chennai", "Tamil Nadu"),
-            "कोलकाता": ("Kolkata", "Kolkata", "West Bengal"),
-            "अहमदाबाद": ("Ahmedabad", "Ahmedabad", "Gujarat"),
-            "सूरत": ("Surat", "Surat", "Gujarat"),
-            "वडोदरा": ("Vadodara", "Vadodara", "Gujarat"),
-            "चंडीगढ़": ("Chandigarh", "Chandigarh", "Chandigarh"),
-            "अमृतसर": ("Amritsar", "Amritsar", "Punjab"),
-            "लुधियाना": ("Ludhiana", "Ludhiana", "Punjab"),
-            "जालंधर": ("Jalandhar", "Jalandhar", "Punjab"),
-        }
-        for h_name, (c, d, s) in hindi_cities.items():
-            self._cities_map[h_name.lower()] = {
-                "city": c,
-                "district": d,
-                "state": s,
-            }
+        # Seed Hindi city mappings
+        for en_name, hi_name in HINDI_CITY_NAMES.items():
+            if en_name.lower() in self._cities_map:
+                self._cities_map[hi_name.strip()] = self._cities_map[en_name.lower()]
 
-    def _matches_key(self, key: str, q_lower: str, query_raw: str) -> bool:
-        """Safely match key with boundary conditions avoiding substring false positives."""
-        if key.isascii():
-            return bool(re.search(r'\b' + re.escape(key) + r'\b', q_lower))
-        return key in query_raw
+    def _matches_key(self, key: str, q_lower: str, raw_query: str) -> bool:
+        if re.search(r'[\u0900-\u097F]', key):
+            return key in raw_query
+        return bool(re.search(r'\b' + re.escape(key) + r'\b', q_lower))
 
-    def extract_location(self, query: str) -> Optional[LocationEntity]:
+    def extract_comparison_locations(self, query: str) -> Optional[Tuple[str, str]]:
         """
-        Intelligently extract Indian administrative location entities from user query.
-        Follows priority: Area/Locality > City > District > State > National.
-        Supports English, Hindi, and Hinglish without false positive substring collisions.
+        Detect comparative query intent and extract two location names.
+        Examples:
+        - "Compare groundwater levels in Indore and Ujjain"
+        - "Indore vs Ujjain"
+        - "Difference between Punjab and Rajasthan"
+        - "इंदौर और उज्जैन के भूजल की तुलना"
         """
-        if not query or not query.strip():
+        raw_clean = re.sub(r'[,.?!:;\'"()\[\]{}—–-]', ' ', query).strip()
+        q_lower = raw_clean.lower()
+
+        # Hindi pattern: X और/तथा Y (की तुलना)
+        hi_comp = re.search(r'([^\s]+)\s+(?:और|तथा|vs|बनाम)\s+([^\s]+)\s+(?:की\s+तुलना|के\s+भूजल|में\s+तुलना|का\s+तुलनात्मक|तुलना)', raw_clean, re.IGNORECASE)
+        if hi_comp:
+            cand1, cand2 = hi_comp.group(1).strip(), hi_comp.group(2).strip()
+            return cand1, cand2
+
+        # English pattern 1: Compare X and Y
+        en_comp1 = re.search(r'\bcompare(?:\s+groundwater(?:\s+levels?|\s+status)?\s+(?:in|between|of))?\s+([a-zA-Z\s]+?)\s+(?:and|with|to|vs|versus)\s+([a-zA-Z\s]+?)(?:\s+(?:groundwater|levels?|status|data|\?|$)|$)', q_lower)
+        if en_comp1:
+            loc1 = en_comp1.group(1).strip()
+            loc2 = en_comp1.group(2).strip()
+            # Clean stop words
+            loc1 = re.sub(r'^(?:the|between|levels?\s+in)\s+', '', loc1).strip()
+            loc2 = re.sub(r'\s+(?:in|levels?|groundwater|\?)$', '', loc2).strip()
+            if loc1 and loc2 and loc1 != loc2:
+                return loc1, loc2
+
+        # English pattern 2: X vs Y
+        en_comp2 = re.search(r'\b([a-zA-Z\s]{3,20})\s+(?:vs|versus)\s+([a-zA-Z\s]{3,20})\b', q_lower)
+        if en_comp2:
+            loc1 = en_comp2.group(1).strip()
+            loc2 = en_comp2.group(2).strip()
+            stop = {"compare", "groundwater", "water", "level", "levels", "difference", "between"}
+            if loc1 not in stop and loc2 not in stop:
+                return loc1, loc2
+
+        return None
+
+    def extract_trend_location(self, query: str) -> Optional[str]:
+        """
+        Detect time-series historical trend query and extract target location.
+        Ensures target location is a valid Indian administrative entity.
+        Examples:
+        - "Show historical groundwater trends in Jaipur" -> "Jaipur"
+        - "Groundwater trend of Indore" -> "Indore"
+        - "Jaipur me historical trend kya hai?" -> "Jaipur"
+        - "What are groundwater historical trends?" -> None (general/national question)
+        """
+        clean_q = re.sub(r'[,.?!:;\'"()\[\]{}—–-]', ' ', query).strip()
+        q_lower = clean_q.lower()
+
+        # Check for trend keywords
+        is_trend_query = bool(re.search(r'\b(trend|trends|historical|history|over\s+time|past\s+years|decade|decadal|रुझान|ऐतिहासिक|समय\s*के\s*साथ)\b', q_lower))
+        if not is_trend_query:
             return None
 
+        # Check if user specifically mentioned a known city or district
+        sorted_city_keys = sorted(self._cities_map.keys(), key=len, reverse=True)
+        for c_key in sorted_city_keys:
+            if len(c_key) > 2 and self._matches_key(c_key, q_lower, clean_q):
+                return self._cities_map[c_key]["city"]
+
+        # Check known localities
+        for a_key, meta in KNOWN_LOCALITIES.items():
+            if self._matches_key(a_key, q_lower, clean_q):
+                return meta["city"]
+
+        # Check states map
+        sorted_state_keys = sorted(INDIAN_STATES_MAP.keys(), key=len, reverse=True)
+        for s_key in sorted_state_keys:
+            if len(s_key) > 2 and self._matches_key(s_key, q_lower, clean_q):
+                return INDIAN_STATES_MAP[s_key]
+
+        return None
+
+    def extract_location(self, query: str) -> Optional[LocationEntity]:
+        """Extract Indian location entities from query (Area -> City -> District -> State -> National)."""
+        if not query:
+            return None
         q_lower = query.lower().strip()
 
         # Step 0: National Level Check
@@ -329,7 +337,6 @@ class LocationService:
         # Step 2: Check for Ambiguous City Names across multiple states
         for amb_key, state_options in AMBIGUOUS_CITIES.items():
             if self._matches_key(amb_key, q_lower, query):
-                # Check if a state is specified in query to disambiguate
                 selected = state_options[0]
                 matched_specific_state = False
                 for opt in state_options:
@@ -354,7 +361,7 @@ class LocationService:
                     disambiguation_note=note,
                 )
 
-        # Step 3: Check for Cities / Districts (Sort by length descending so multi-word names match first)
+        # Step 3: Check for Cities / Districts
         sorted_city_keys = sorted(self._cities_map.keys(), key=len, reverse=True)
         for city_key in sorted_city_keys:
             if len(city_key) < 3:
@@ -370,7 +377,7 @@ class LocationService:
                     raw_matched=city_key,
                 )
 
-        # Step 4: Check for Standalone Uppercase State Abbreviations (e.g., MP, UP, HP, AP, TS)
+        # Step 4: Check for Standalone Uppercase State Abbreviations (e.g. MP, UP, HP, AP, TS)
         for abbr, full_state in UPPERCASE_STATE_ABBRS.items():
             if re.search(r'\b' + re.escape(abbr) + r'\b', query):
                 return LocationEntity(
@@ -392,7 +399,7 @@ class LocationService:
                     raw_matched=state_key,
                 )
 
-        # Step 6: Check if user asked about a specific unknown location / locality
+        # Step 6: Specific unknown location inquiry
         loc_question_pattern = re.search(
             r'\b(?:groundwater\s+(?:status|level|condition|situation)\s+(?:of|in|for|at))\s+([a-zA-Z\s]{3,30})\b',
             q_lower
@@ -407,11 +414,8 @@ class LocationService:
                     raw_matched=candidate,
                 )
 
-        # Hindi pattern: e.g. "अटलांटिस में भूजल की स्थिति" or "अटलांटिस का भूजल"
-        hindi_loc_match = re.search(
-            r'([^\s]+)\s+(?:में|का|के|की)\s+(?:भूजल|जलस्तर|पानी)',
-            query
-        )
+        # Hindi pattern: e.g. "अटलांटिस में भूजल की स्थिति"
+        hindi_loc_match = re.search(r'([^\s]+)\s+(?:में|का|के|की)\s+(?:भूजल|जलस्तर|पानी)', query)
         if hindi_loc_match:
             candidate = hindi_loc_match.group(1).strip()
             hindi_stopwords = {"भारत", "देश", "राज्य", "शहर", "यहाँ", "वहाँ", "अपने", "क्या", "सरल"}
@@ -426,9 +430,16 @@ class LocationService:
 
     def get_location_metrics(self, entity: LocationEntity, db: Any = None) -> LocationMetrics:
         """
-        Query MongoDB or SEED_STATIONS for location-specific groundwater records.
+        Query MongoDB for location-specific groundwater records.
         Aggregates hydrogeological metrics and handles fallback hierarchically.
         """
+        # Resolve MongoDB database connection if not provided
+        if db is None:
+            try:
+                db = get_db()
+            except Exception:
+                db = None
+
         # Level 1: National Level
         if entity.level == LocationLevel.NATIONAL:
             nat_dict = NATIONAL_SUMMARY.model_dump()
@@ -451,27 +462,37 @@ class LocationService:
                 parent_fallback_message=f"No verified CGWB hydrogeological or observation well records exist for '{entity.raw_matched.title()}'.",
             )
 
-        # Fetch records from MongoDB if available, otherwise from SEED_STATIONS
+        # Fetch records from MongoDB
         matching_stations: List[Dict[str, Any]] = []
 
         if db is not None:
             try:
                 query: Dict[str, Any] = {}
                 if entity.area:
-                    query["area"] = {"$regex": re.escape(entity.area), "$options": "i"}
+                    query["$or"] = [
+                        {"area": {"$regex": re.escape(entity.area), "$options": "i"}},
+                        {"station_name": {"$regex": re.escape(entity.area), "$options": "i"}},
+                    ]
                 elif entity.city:
-                    query["city"] = {"$regex": f"^{re.escape(entity.city)}$", "$options": "i"}
+                    query["$or"] = [
+                        {"city": {"$regex": f"^{re.escape(entity.city)}$", "$options": "i"}},
+                        {"district": {"$regex": f"^{re.escape(entity.city)}$", "$options": "i"}},
+                    ]
                 elif entity.district:
-                    query["district"] = {"$regex": f"^{re.escape(entity.district)}$", "$options": "i"}
+                    query["$or"] = [
+                        {"district": {"$regex": f"^{re.escape(entity.district)}$", "$options": "i"}},
+                        {"city": {"$regex": f"^{re.escape(entity.district)}$", "$options": "i"}},
+                    ]
                 elif entity.state:
                     query["state"] = {"$regex": f"^{re.escape(entity.state)}$", "$options": "i"}
 
-                cursor = db.groundwater_data.find(query)
+                cursor = db.groundwater_data.find(query).sort("year", -1)
                 matching_stations = list(cursor)
             except Exception as e:
-                print(f"[LocationService] MongoDB query exception: {e}. Utilizing SEED_STATIONS.")
+                print(f"[LocationService] MongoDB query notice: {e}")
                 matching_stations = []
 
+        # Local seed fallback if MongoDB is not yet seeded
         if not matching_stations:
             if entity.area:
                 area_clean = entity.area.lower()
@@ -539,12 +560,19 @@ class LocationService:
                 parent_fallback_message=parent_msg or f"No monitoring station data found for '{entity.raw_matched.title()}'.",
             )
 
-        # Compute dynamic aggregates from actual matching records
-        st_count = len(matching_stations)
-        pre_levels = [s["pre_monsoon_mbgl"] for s in matching_stations if "pre_monsoon_mbgl" in s]
-        post_levels = [s["post_monsoon_mbgl"] for s in matching_stations if "post_monsoon_mbgl" in s]
-        fluctuations = [s["fluctuation_mbgl"] for s in matching_stations if "fluctuation_mbgl" in s]
-        extraction_stages = [s["stage_of_extraction_pct"] for s in matching_stations if "stage_of_extraction_pct" in s]
+        # Deduplicate stations by station_code taking the latest year
+        station_map: Dict[str, Dict[str, Any]] = {}
+        for s in matching_stations:
+            code = s.get("station_code") or s.get("station_id") or s.get("station_name")
+            if code not in station_map or s.get("year", 0) > station_map[code].get("year", 0):
+                station_map[code] = s
+        latest_stations = list(station_map.values())
+
+        st_count = len(latest_stations)
+        pre_levels = [s["pre_monsoon_mbgl"] for s in latest_stations if "pre_monsoon_mbgl" in s and s["pre_monsoon_mbgl"] is not None]
+        post_levels = [s["post_monsoon_mbgl"] for s in latest_stations if "post_monsoon_mbgl" in s and s["post_monsoon_mbgl"] is not None]
+        fluctuations = [s["fluctuation_mbgl"] for s in latest_stations if "fluctuation_mbgl" in s and s["fluctuation_mbgl"] is not None]
+        extraction_stages = [s["stage_of_extraction_pct"] for s in latest_stations if "stage_of_extraction_pct" in s and s["stage_of_extraction_pct"] is not None]
 
         avg_pre = round(sum(pre_levels) / len(pre_levels), 2) if pre_levels else None
         avg_post = round(sum(post_levels) / len(post_levels), 2) if post_levels else None
@@ -552,7 +580,7 @@ class LocationService:
         avg_stage = round(sum(extraction_stages) / len(extraction_stages), 2) if extraction_stages else None
 
         cat_dist: Dict[str, int] = {}
-        for s in matching_stations:
+        for s in latest_stations:
             cat = s.get("category", "UNKNOWN")
             cat_dist[cat] = cat_dist.get(cat, 0) + 1
 
@@ -568,7 +596,7 @@ class LocationService:
             avg_stage_of_extraction=avg_stage,
             category_distribution=cat_dist,
             dominant_category=dom_cat,
-            stations=matching_stations,
+            stations=latest_stations,
             state_metric=state_dict,
             provenance="CGWB National Hydrograph Monitoring Stations & DWLR Telemetry 2024",
             parent_fallback_used=parent_fallback_used,
@@ -576,10 +604,7 @@ class LocationService:
         )
 
     def format_location_response(self, metrics: LocationMetrics, language: str = "en") -> str:
-        """
-        Synthesize a highly informative, location-specific, grounded Markdown response.
-        Distinguishes station-level observations from official state assessments.
-        """
+        """Synthesize a highly informative, location-specific, grounded Markdown response."""
         entity = metrics.entity
         lang = language
 
@@ -679,12 +704,11 @@ class LocationService:
         parent_info_en = f"{entity.district}, {entity.state}" if entity.district != entity.city else f"{entity.state}"
         parent_info_hi = f"{parent_state_hindi}"
 
-        # Build station bullets
         st_bullets_en = []
         st_bullets_hi = []
         for s in metrics.stations[:5]:
             st_name = s.get("station_name", "Monitoring Station")
-            st_code = s.get("station_code", "")
+            st_code = s.get("station_code") or s.get("station_id", "")
             pre = s.get("pre_monsoon_mbgl", "N/A")
             post = s.get("post_monsoon_mbgl", "N/A")
             fluc = s.get("fluctuation_mbgl", "N/A")
@@ -709,7 +733,6 @@ class LocationService:
         cat_summary_en = ", ".join([f"{count} {cat}" for cat, count in metrics.category_distribution.items()])
         cat_summary_hi = ", ".join([f"{count} {cat}" for cat, count in metrics.category_distribution.items()])
 
-        # Build fallback note
         fallback_note_en = f"\n> **Area Coverage Note:** {metrics.parent_fallback_message}\n" if metrics.parent_fallback_used else ""
         fallback_note_hi = f"\n> **इलाका कवरेज नोट:** {metrics.parent_fallback_message}\n" if metrics.parent_fallback_used else ""
 

@@ -5,7 +5,12 @@ from typing import List, Dict, Any, Tuple, AsyncGenerator, Optional
 import httpx
 from app.core.config import settings
 from app.services.rag_service import rag_engine
-from app.services.groundwater_service import STATE_METRICS, NATIONAL_SUMMARY, HISTORICAL_TRENDS
+from app.services.groundwater_service import (
+    STATE_METRICS,
+    NATIONAL_SUMMARY,
+    HISTORICAL_TRENDS,
+    groundwater_service,
+)
 from app.services.location_service import location_service, LocationEntity, LocationMetrics, LocationLevel
 from app.models.conversation import SourceCitation
 
@@ -125,6 +130,51 @@ class AIService:
         """
         effective_language = self.detect_language(query, language)
         search_query = self._resolve_contextual_query(query, conversation_history)
+
+        # -------------------------------------------------------------
+        # STEP 0A: Check for Comparative Location Query (e.g. Compare Indore and Ujjain)
+        # -------------------------------------------------------------
+        comp_pair = location_service.extract_comparison_locations(query)
+        if comp_pair:
+            loc1, loc2 = comp_pair
+            comp_res = groundwater_service.compare_locations(loc1, loc2, db=db)
+            answer = groundwater_service.format_comparison_response(comp_res, effective_language)
+            citations = [
+                SourceCitation(
+                    title=f"Comparative Groundwater Assessment: {loc1.title()} vs {loc2.title()}",
+                    organization="Central Ground Water Board (CGWB)",
+                    url="https://cgwb.gov.in",
+                    excerpt=comp_res.summary,
+                )
+            ]
+            follow_ups = [
+                f"What are the artificial recharge techniques for {loc1.title()}?",
+                f"How has groundwater changed in {loc2.title()} over the last decade?",
+                "What is the national groundwater stage of extraction in India?",
+            ]
+            return answer, citations, follow_ups
+
+        # -------------------------------------------------------------
+        # STEP 0B: Check for Historical Trend Query (e.g. Historical trends in Jaipur)
+        # -------------------------------------------------------------
+        trend_loc = location_service.extract_trend_location(query)
+        if trend_loc:
+            trend_res = groundwater_service.get_location_trends(trend_loc, db=db)
+            answer = groundwater_service.format_trend_response(trend_res, effective_language)
+            citations = [
+                SourceCitation(
+                    title=f"Multi-Year Hydrogeological Trajectory: {trend_res.location}",
+                    organization="Central Ground Water Board (CGWB)",
+                    url="https://cgwb.gov.in",
+                    excerpt=trend_res.trend_description,
+                )
+            ]
+            follow_ups = [
+                f"What interventions can reverse groundwater decline in {trend_res.location}?",
+                "Explain the difference between pre-monsoon and post-monsoon water levels.",
+                f"Compare groundwater between {trend_res.location} and a nearby district.",
+            ]
+            return answer, citations, follow_ups
 
         # -------------------------------------------------------------
         # STEP 1: Check for Location Intelligence Entity (Area, City, District, State, National)

@@ -24,10 +24,12 @@ class DatabaseManager:
     def close(self):
         if self.client:
             self.client.close()
+            self.client = None
+            self.db = None
             logger.info("Closed MongoDB connection.")
 
     def ensure_indexes(self):
-        """Create required indexes for fast queries and uniqueness constraints."""
+        """Create required indexes for fast queries, geospatial search, and uniqueness constraints."""
         db = self.db
         try:
             # Users
@@ -63,10 +65,20 @@ class DatabaseManager:
             db.documents.create_index([("status", ASCENDING)])
             db.document_chunks.create_index([("document_id", ASCENDING), ("chunk_index", ASCENDING)])
 
-            # Groundwater data
-            db.groundwater_data.create_index([("state", ASCENDING), ("district", ASCENDING)])
+            # Groundwater data - Core Query Indexes
+            db.groundwater_data.create_index([("state", ASCENDING), ("district", ASCENDING), ("city", ASCENDING)])
+            db.groundwater_data.create_index([("city", ASCENDING)])
+            db.groundwater_data.create_index([("district", ASCENDING)])
+            db.groundwater_data.create_index([("state", ASCENDING)])
+            db.groundwater_data.create_index([("block", ASCENDING)])
             db.groundwater_data.create_index([("station_code", ASCENDING)])
-            db.groundwater_data.create_index([("year", ASCENDING)])
+            db.groundwater_data.create_index([("station_name", ASCENDING)])
+            db.groundwater_data.create_index([("year", DESCENDING)])
+            db.groundwater_data.create_index([("observation_date", DESCENDING)])
+            db.groundwater_data.create_index([("latitude", ASCENDING), ("longitude", ASCENDING)])
+
+            # Groundwater Import History
+            db.dataset_imports.create_index([("timestamp", DESCENDING)])
 
             # Audit logs
             db.audit_logs.create_index([("timestamp", DESCENDING)])

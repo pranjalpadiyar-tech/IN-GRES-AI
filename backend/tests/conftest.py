@@ -36,7 +36,7 @@ def setup_test_db():
         db[collection].delete_many({})
     db_manager.close()
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def client():
     with TestClient(app) as c:
         yield c
