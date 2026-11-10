@@ -268,19 +268,19 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
           <div className="flex items-center gap-1.5">
             <button
               onClick={handleCopy}
-              className="p-1.5 rounded-lg hover:bg-white/5 text-[#9b9b9b] hover:text-[#e0e0d7] transition-colors flex items-center gap-1"
+              className="btn-tactile-secondary px-2.5 py-1 rounded-full text-[11px] gap-1.5"
               title="Copy message"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-[#69c99a]" /> : <Copy className="w-3.5 h-3.5" />}
-              <span className="text-[11px]">{copied ? 'Copied' : 'Copy'}</span>
+              <span>{copied ? 'Copied' : 'Copy'}</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <button
               onClick={() => handleFeedback(1)}
-              className={`p-1.5 rounded-lg transition-colors ${
-                localFeedback === 1 ? 'text-[#69c99a] bg-[#69c99a]/10' : 'hover:bg-white/5 text-[#9b9b9b]'
+              className={`btn-tactile-icon h-7 w-7 rounded-full ${
+                localFeedback === 1 ? '!text-[#69c99a] !bg-[#69c99a]/15 !border-[#69c99a]/30' : ''
               }`}
               title="Helpful"
             >
@@ -288,8 +288,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
             </button>
             <button
               onClick={() => handleFeedback(-1)}
-              className={`p-1.5 rounded-lg transition-colors ${
-                localFeedback === -1 ? 'text-[#ef7777] bg-[#ef7777]/10' : 'hover:bg-white/5 text-[#9b9b9b]'
+              className={`btn-tactile-icon h-7 w-7 rounded-full ${
+                localFeedback === -1 ? '!text-[#ef7777] !bg-[#ef7777]/15 !border-[#ef7777]/30' : ''
               }`}
               title="Not helpful"
             >

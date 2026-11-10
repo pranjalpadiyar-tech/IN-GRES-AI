@@ -81,10 +81,10 @@ export const TrustedSourcesSection: React.FC = () => {
           <button
             key={cat.id}
             onClick={() => setSelectedCategory(cat.id)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all border ${
+            className={`nav-pill whitespace-nowrap border ${
               selectedCategory === cat.id
-                ? 'bg-ocean-card border-ocean-aqua text-ocean-aqua shadow-aqua'
-                : 'border-ocean-border bg-ocean-surface/60 text-ink-secondary hover:text-ink-primary hover:bg-ocean-elevated'
+                ? 'nav-pill-active border-white/10'
+                : 'border-white/5 bg-white/[0.02]'
             }`}
           >
             {cat.label}

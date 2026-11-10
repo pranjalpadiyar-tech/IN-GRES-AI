@@ -69,20 +69,22 @@ export const SuggestedPrompts: React.FC = () => {
             <button
               key={idx}
               onClick={() => sendMessage(card.query, i18n.language)}
-              className="p-5 rounded-2xl border border-white/8 bg-white/[0.02] hover:bg-white/[0.05] hover:border-[#65d8e8]/30 backdrop-blur transition-all group flex flex-col justify-between text-left relative overflow-hidden"
+              className="p-5 rounded-2xl border border-white/[0.08] bg-[#111312]/60 hover:bg-[#111312]/90 hover:border-white/20 shadow-[0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.06)] active:scale-[0.99] backdrop-blur-xl transition-all duration-200 group flex flex-col justify-between text-left cursor-pointer select-none"
             >
               <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#65d8e8]">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#65d8e8] bg-[#65d8e8]/10 border border-[#65d8e8]/20 px-2 py-0.5 rounded-full">
                     {card.subtitle}
                   </span>
-                  <ArrowRight className="w-4 h-4 text-[#616162] group-hover:text-[#65d8e8] group-hover:translate-x-1 transition-all" />
+                  <span className="w-7 h-7 rounded-full flex items-center justify-center bg-white/[0.03] border border-white/[0.08] group-hover:bg-[#65d8e8]/15 group-hover:border-[#65d8e8]/30 group-hover:text-[#65d8e8] text-[#9b9b9b] transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                  </span>
                 </div>
-                <h3 className="text-base font-semibold text-[#e0e0d7] group-hover:text-[#65d8e8] transition-colors">
+                <h3 className="text-[15px] font-medium text-[#f3f3ec] group-hover:text-white transition-colors">
                   {card.title}
                 </h3>
               </div>
-              <p className="text-xs text-[#9b9b9b] mt-2 leading-relaxed">
+              <p className="text-xs text-[#9b9b9b] mt-2.5 leading-relaxed">
                 {card.description}
               </p>
             </button>

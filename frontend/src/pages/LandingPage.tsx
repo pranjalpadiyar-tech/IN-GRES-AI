@@ -161,20 +161,20 @@ export const LandingPage: React.FC = () => {
 
           {/* Action CTAs */}
           <div
-            className="animate-fade-up mt-10 flex flex-col items-center gap-4 sm:flex-row"
+            className="animate-fade-up mt-10 flex flex-col items-center gap-3.5 sm:flex-row"
             style={{ animationDelay: '0.2s' }}
           >
             <Link
               to="/map"
-              className="group inline-flex items-center gap-2 rounded-full bg-[#e0e0d7] px-7 py-3.5 text-sm font-semibold text-[#080909] transition hover:bg-white"
+              className="group btn-tactile-primary px-7 py-3.5 text-sm font-semibold rounded-full"
             >
               <span>Explore Groundwater</span>
-              <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+              <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
             </Link>
 
             <Link
               to="/chat"
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.03] px-7 py-3.5 text-sm font-semibold text-[#e0e0d7] backdrop-blur transition hover:bg-white/10"
+              className="btn-tactile-secondary px-7 py-3.5 text-sm font-semibold rounded-full"
             >
               <Droplets className="h-4 w-4 text-[#65d8e8]" />
               <span>Talk to IN-GRES AI</span>
@@ -290,7 +290,7 @@ export const LandingPage: React.FC = () => {
                 <p className="mt-1.5 text-xs text-[#9b9b9b] leading-relaxed">{source.description}</p>
                 <div className="mt-3 flex items-center justify-between pt-3 border-t border-white/5 text-xs font-mono">
                   <span className="text-[#616162]">{source.domain}</span>
-                  <Link to="/chat" className="text-[#65d8e8] hover:underline flex items-center gap-1">
+                  <Link to="/chat" className="btn-tactile-secondary px-3 py-1 rounded-full text-xs font-medium text-[#65d8e8] border-[#65d8e8]/20 gap-1">
                     <span>Query source</span>
                     <ArrowRight className="w-3 h-3" />
                   </Link>
@@ -310,16 +310,16 @@ export const LandingPage: React.FC = () => {
               Create a free account to save conversations, build reports, and access the full
               groundwater analytics workspace.
             </p>
-            <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
                 to="/signup"
-                className="rounded-full bg-[#65d8e8] px-6 py-3 text-sm font-semibold text-[#06181b] transition hover:brightness-110"
+                className="btn-tactile-aqua px-7 py-3 text-sm font-semibold rounded-full"
               >
                 Create free account
               </Link>
               <Link
                 to="/login"
-                className="rounded-full border border-white/15 px-6 py-3 text-sm font-semibold text-[#e0e0d7] transition hover:bg-white/10"
+                className="btn-tactile-secondary px-7 py-3 text-sm font-semibold rounded-full"
               >
                 Sign in
               </Link>

@@ -153,14 +153,14 @@ export const ChatComposer: React.FC = () => {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
-              className="p-2 rounded-full text-[#9b9b9b] hover:text-[#e0e0d7] hover:bg-white/5 transition-colors"
+              className="btn-tactile-icon h-8 w-8 rounded-full"
               title="Upload PDF document"
               aria-label="Upload PDF document"
             >
               {uploading ? (
-                <Loader2 className="w-4 h-4 animate-spin text-[#65d8e8]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#65d8e8]" />
               ) : (
-                <Paperclip className="w-4 h-4" />
+                <Paperclip className="w-3.5 h-3.5" />
               )}
             </button>
 
@@ -168,15 +168,15 @@ export const ChatComposer: React.FC = () => {
             <button
               type="button"
               onClick={toggleSpeech}
-              className={`p-2 rounded-full transition-colors ${
+              className={`btn-tactile-icon h-8 w-8 rounded-full ${
                 isListening
-                  ? 'text-[#ef7777] bg-[#ef7777]/10 animate-pulse'
-                  : 'text-[#9b9b9b] hover:text-[#65d8e8] hover:bg-white/5'
+                  ? '!text-[#ef7777] !bg-[#ef7777]/20 !border-[#ef7777]/40 animate-pulse'
+                  : ''
               }`}
               title={isListening ? 'Listening...' : 'Voice Input'}
               aria-label={isListening ? 'Stop Voice Input' : 'Start Voice Input'}
             >
-              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
             </button>
           </div>
 
@@ -185,22 +185,22 @@ export const ChatComposer: React.FC = () => {
               <button
                 type="button"
                 onClick={stopGeneration}
-                className="p-2.5 rounded-full bg-[#ef7777] text-white hover:brightness-110 transition-all flex items-center justify-center shadow-subtle"
+                className="relative inline-flex items-center justify-center select-none font-medium h-8 w-8 rounded-full bg-gradient-to-b from-red-500 to-red-700 text-white border border-red-400/30 shadow-[0_1px_3px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.2)] active:scale-95 transition-all"
                 title="Stop response generation"
                 aria-label="Stop response generation"
               >
-                <Square className="w-4 h-4 fill-current" />
+                <Square className="w-3.5 h-3.5 fill-current" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleSend}
                 disabled={!input.trim()}
-                className="p-2.5 rounded-full bg-[#65d8e8] text-[#080909] font-bold hover:brightness-110 disabled:opacity-40 transition-all flex items-center justify-center shadow-[0_0_15px_rgba(101,216,232,0.35)]"
+                className="btn-tactile-aqua h-8 w-8 rounded-full p-0 !gap-0"
                 title="Send inquiry"
                 aria-label="Send inquiry"
               >
-                <Send className="w-4 h-4" />
+                <Send className="w-3.5 h-3.5" />
               </button>
             )}
           </div>

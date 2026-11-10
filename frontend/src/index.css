@@ -98,6 +98,36 @@ body {
   line-height: 1.5;
 }
 
+@layer components {
+  /* Human-crafted tactile primary button */
+  .btn-tactile-primary {
+    @apply relative inline-flex items-center justify-center gap-2 select-none font-medium tracking-tight text-[#080909] bg-gradient-to-b from-[#fbfbf6] via-[#ebebe4] to-[#deded6] hover:from-white hover:via-[#f2f2eb] hover:to-[#e4e4dc] border border-white/20 shadow-[0_1px_2px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-[0.98] transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Human-crafted tactile secondary / ghost button */
+  .btn-tactile-secondary {
+    @apply relative inline-flex items-center justify-center gap-2 select-none font-medium tracking-tight text-[#e0e0d7] hover:text-white bg-white/[0.04] hover:bg-white/[0.08] active:bg-white/[0.12] border border-white/[0.08] hover:border-white/20 shadow-[0_1px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.06)] active:scale-[0.98] transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Human-crafted tactile icon button */
+  .btn-tactile-icon {
+    @apply relative inline-flex items-center justify-center select-none text-[#9b9b9b] hover:text-[#f3f3ec] bg-white/[0.03] hover:bg-white/[0.08] active:bg-white/[0.12] border border-white/[0.08] hover:border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] active:scale-95 transition-all duration-150 cursor-pointer;
+  }
+
+  /* Human-crafted tactile aqua action button */
+  .btn-tactile-aqua {
+    @apply relative inline-flex items-center justify-center gap-2 select-none font-medium tracking-tight text-[#06181b] bg-gradient-to-b from-[#7ae5f2] via-[#65d8e8] to-[#4ac0d0] hover:from-[#8deffa] hover:via-[#70deed] hover:to-[#55c8d7] border border-[#a2f0fa]/40 shadow-[0_2px_8px_rgba(101,216,232,0.25),inset_0_1px_0_rgba(255,255,255,0.8)] active:scale-[0.98] transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Nav pill button */
+  .nav-pill {
+    @apply px-3.5 py-1.5 rounded-full text-[13px] font-medium tracking-tight text-[#a1a1aa] hover:text-[#f3f3ec] hover:bg-white/[0.06] active:scale-95 transition-all duration-150 select-none;
+  }
+  .nav-pill-active {
+    @apply text-[#f3f3ec] bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_1px_2px_rgba(0,0,0,0.2)] border border-white/5;
+  }
+}
+
 /* RTL layout support */
 [dir="rtl"] {
   direction: rtl;

@@ -143,7 +143,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
 
           <button
             onClick={onToggleCollapse}
-            className="p-1.5 rounded-lg text-[#9b9b9b] hover:text-[#f3f3ec] hover:bg-white/5 transition-colors"
+            className="btn-tactile-icon p-1.5 rounded-lg"
             title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
             aria-label={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
           >
@@ -158,7 +158,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
               createNewChat();
               if (location.pathname !== '/chat') navigate('/chat');
             }}
-            className={`w-full flex items-center justify-center gap-2 py-2 px-3.5 rounded-full bg-[#e0e0d7] hover:bg-white text-[#080909] transition-all text-xs font-semibold shadow-[0_0_15px_rgba(224,224,215,0.15)] ${
+            className={`btn-tactile-primary w-full py-2 px-3.5 rounded-full text-xs font-semibold gap-2 ${
               collapsed ? 'p-2' : ''
             }`}
             title="New Conversation"
@@ -385,7 +385,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                 {user ? (
                   <button
                     onClick={logout}
-                    className="p-1.5 rounded-lg text-[#9b9b9b] hover:text-red-400 hover:bg-white/5 transition-colors"
+                    className="btn-tactile-icon p-1.5 rounded-lg hover:text-red-400"
                     title={t('nav.logout')}
                     aria-label="Logout"
                   >
@@ -394,7 +394,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                 ) : (
                   <button
                     onClick={() => navigate('/login')}
-                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-[#f3f3ec] hover:bg-white/20 border border-white/15 transition-colors"
+                    className="btn-tactile-primary px-3 py-1 rounded-full text-[11px]"
                   >
                     {t('nav.login')}
                   </button>
@@ -416,13 +416,13 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
             <div className="flex items-center justify-end gap-2.5 mt-6">
               <button
                 onClick={() => setDeletingId(null)}
-                className="px-3.5 py-1.5 text-xs text-[#9b9b9b] hover:text-[#e0e0d7] rounded-full transition-colors border border-white/10 hover:bg-white/5"
+                className="btn-tactile-secondary px-3.5 py-1.5 text-xs rounded-full"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmDelete}
-                className="px-4 py-1.5 text-xs font-semibold bg-red-600/80 hover:bg-red-600 text-white rounded-full transition-colors shadow-sm"
+                className="relative inline-flex items-center justify-center select-none font-medium text-xs px-4 py-1.5 bg-gradient-to-b from-red-500 to-red-700 hover:from-red-400 hover:to-red-600 text-white rounded-full border border-red-400/30 shadow-[0_1px_3px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.2)] active:scale-[0.98] transition-all"
               >
                 Delete
               </button>
@@ -444,7 +444,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
               </div>
               <button
                 onClick={() => setHelpOpen(false)}
-                className="p-1 rounded-lg text-[#9b9b9b] hover:text-[#f3f3ec] hover:bg-white/5 transition-colors"
+                className="btn-tactile-icon h-7 w-7 rounded-full"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -477,7 +477,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                   href="https://cgwb.gov.in"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#65d8e8]/15 border border-[#65d8e8]/30 text-[#65d8e8] hover:bg-[#65d8e8]/25 text-[11px] font-semibold transition-colors"
+                  className="btn-tactile-secondary px-3 py-1.5 rounded-full text-[11px] text-[#65d8e8] border-[#65d8e8]/30 gap-1.5"
                 >
                   <span>cgwb.gov.in</span>
                   <ExternalLink className="w-3 h-3" />
@@ -488,7 +488,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
             <div className="mt-6 flex justify-end">
               <button
                 onClick={() => setHelpOpen(false)}
-                className="px-4 py-1.5 text-xs font-semibold bg-[#e0e0d7] hover:bg-white text-[#080909] rounded-full transition-colors"
+                className="btn-tactile-primary px-4 py-1.5 text-xs rounded-full"
               >
                 Close
               </button>

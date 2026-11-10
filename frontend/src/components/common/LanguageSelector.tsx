@@ -34,7 +34,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ compact = fa
     <div className={`relative inline-block text-left ${className}`}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[#e0e0d7] transition-all text-xs font-medium shadow-sm"
+        className="btn-tactile-secondary px-3 py-1.5 rounded-full text-xs font-medium gap-1.5"
         title="Select Language (22 Official Indian Languages + English)"
         aria-expanded={isOpen}
       >

@@ -137,7 +137,7 @@ export const ResetPasswordPage: React.FC = () => {
           <button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#e0e0d7] px-6 py-3.5 text-sm font-semibold text-[#080909] transition hover:bg-white disabled:opacity-60"
+            className="btn-tactile-primary w-full py-3 rounded-full text-sm font-semibold"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             <span>Reset password</span>
