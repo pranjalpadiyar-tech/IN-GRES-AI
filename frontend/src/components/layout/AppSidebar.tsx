@@ -19,6 +19,10 @@ import {
   ChevronRight,
   ShieldCheck,
   MoreVertical,
+  HelpCircle,
+  ExternalLink,
+  Info,
+  X,
 } from 'lucide-react';
 import { useChat } from '../../context/ChatContext';
 import { useAuth } from '../../context/AuthContext';
@@ -50,6 +54,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
   const [editTitle, setEditTitle] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   // Group conversations into Pinned, Today, Yesterday, Previous 7 Days, Older
   const groupedConversations = useMemo(() => {
@@ -111,22 +116,22 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
   return (
     <>
       <aside
-        className={`relative flex flex-col h-screen bg-surface border-r border-surface-border transition-all duration-300 z-30 select-none ${
+        className={`relative flex flex-col h-screen bg-ocean-surface border-r border-ocean-border transition-all duration-300 z-30 select-none shadow-floating ${
           collapsed ? 'w-16' : 'w-72'
         }`}
       >
         {/* Header Branding */}
-        <div className="flex items-center justify-between p-3.5 border-b border-surface-border">
+        <div className="flex items-center justify-between p-3.5 border-b border-ocean-border">
           <div
             onClick={() => navigate('/')}
             className="flex items-center gap-2.5 cursor-pointer overflow-hidden group"
           >
-            <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center shadow-subtle shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-ocean-accent/25 border border-ocean-aqua/40 text-ocean-aqua flex items-center justify-center shrink-0 shadow-aqua">
               <ShieldCheck className="w-5 h-5" />
             </div>
             {!collapsed && (
               <div className="flex flex-col min-w-0">
-                <span className="font-bold text-sm text-primary tracking-tight truncate">
+                <span className="font-bold text-sm text-ink-primary tracking-tight truncate">
                   INGRES Assistant
                 </span>
                 <span className="text-[10px] text-ink-secondary font-medium tracking-wide truncate">
@@ -138,7 +143,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
 
           <button
             onClick={onToggleCollapse}
-            className="p-1.5 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-surface-elevated transition-colors"
+            className="p-1.5 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-ocean-elevated transition-colors"
             title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
             aria-label={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
           >
@@ -153,12 +158,12 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
               createNewChat();
               if (location.pathname !== '/chat') navigate('/chat');
             }}
-            className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-primary text-white hover:bg-primary-dark transition-all text-xs font-semibold shadow-subtle ${
+            className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-ocean-accent hover:bg-ocean-accent/80 text-ink-primary border border-ocean-aqua/30 transition-all text-xs font-semibold shadow-subtle ${
               collapsed ? 'p-2' : ''
             }`}
             title="New Conversation"
           >
-            <MessageSquarePlus className="w-4 h-4 shrink-0" />
+            <MessageSquarePlus className="w-4 h-4 shrink-0 text-ocean-aqua" />
             {!collapsed && <span>{t('nav.new_chat')}</span>}
           </button>
         </div>
@@ -173,7 +178,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                 placeholder={t('nav.search_chats')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-surface-elevated border border-surface-border text-ink-primary placeholder:text-ink-muted focus:outline-none focus:border-secondary focus:bg-white transition-all"
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-ocean-bg/80 border border-ocean-border text-ink-primary placeholder:text-ink-muted focus:outline-none focus:border-ocean-aqua focus:bg-ocean-bg transition-all"
               />
             </div>
           </div>
@@ -186,8 +191,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
               {/* Pinned */}
               {groupedConversations.pinned.length > 0 && (
                 <div>
-                  <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-bold text-secondary uppercase tracking-wider">
-                    <Pin className="w-3 h-3" />
+                  <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-bold text-ocean-aqua uppercase tracking-wider">
+                    <Pin className="w-3 h-3 text-ocean-aqua" />
                     <span>Pinned</span>
                   </div>
                   {groupedConversations.pinned.map((c) => renderConversationItem(c))}
@@ -244,17 +249,17 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
         </div>
 
         {/* Secondary Navigation Section */}
-        <div className="p-2 border-t border-surface-border space-y-0.5 bg-surface-elevated/30">
+        <div className="p-2 border-t border-ocean-border space-y-0.5 bg-ocean-bg/40">
           <button
             onClick={() => navigate('/analytics')}
             className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
               location.pathname === '/analytics'
-                ? 'bg-blue-50 text-secondary font-semibold'
-                : 'text-ink-secondary hover:bg-surface-elevated hover:text-ink-primary'
+                ? 'bg-ocean-accent/20 text-ocean-aqua font-semibold border-l-2 border-ocean-aqua'
+                : 'text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary'
             }`}
             title="Groundwater Analytics"
           >
-            <BarChart3 className="w-4 h-4 text-secondary shrink-0" />
+            <BarChart3 className="w-4 h-4 text-ocean-aqua shrink-0" />
             {!collapsed && <span>{t('nav.analytics')}</span>}
           </button>
 
@@ -262,12 +267,12 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
             onClick={() => navigate('/map')}
             className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
               location.pathname === '/map'
-                ? 'bg-blue-50 text-secondary font-semibold'
-                : 'text-ink-secondary hover:bg-surface-elevated hover:text-ink-primary'
+                ? 'bg-ocean-accent/20 text-ocean-aqua font-semibold border-l-2 border-ocean-aqua'
+                : 'text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary'
             }`}
             title="Interactive GIS Map"
           >
-            <MapPin className="w-4 h-4 text-secondary shrink-0" />
+            <MapPin className="w-4 h-4 text-ocean-aqua shrink-0" />
             {!collapsed && <span>{t('nav.gis_map')}</span>}
           </button>
 
@@ -275,8 +280,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
             onClick={() => navigate('/documents')}
             className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
               location.pathname === '/documents'
-                ? 'bg-blue-50 text-secondary font-semibold'
-                : 'text-ink-secondary hover:bg-surface-elevated hover:text-ink-primary'
+                ? 'bg-ocean-accent/20 text-ocean-aqua font-semibold border-l-2 border-ocean-aqua'
+                : 'text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary'
             }`}
             title="Document Library"
           >
@@ -288,8 +293,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
             onClick={() => navigate('/summarizer')}
             className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
               location.pathname === '/summarizer'
-                ? 'bg-blue-50 text-secondary font-semibold'
-                : 'text-ink-secondary hover:bg-surface-elevated hover:text-ink-primary'
+                ? 'bg-ocean-accent/20 text-ocean-aqua font-semibold border-l-2 border-ocean-aqua'
+                : 'text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary'
             }`}
             title="PDF Summarizer"
           >
@@ -302,12 +307,12 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
               onClick={() => navigate('/admin')}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                 location.pathname.startsWith('/admin')
-                  ? 'bg-amber-50 text-status-warning font-semibold'
-                  : 'text-status-warning hover:bg-surface-elevated'
+                  ? 'bg-amber-500/20 text-amber-300 font-semibold border-l-2 border-amber-400'
+                  : 'text-amber-400 hover:bg-ocean-elevated'
               }`}
               title="Admin Console"
             >
-              <Shield className="w-4 h-4 text-status-warning shrink-0" />
+              <Shield className="w-4 h-4 text-amber-400 shrink-0" />
               {!collapsed && <span>{t('nav.admin_panel')}</span>}
             </button>
           )}
@@ -316,21 +321,31 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
             onClick={() => navigate('/settings')}
             className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
               location.pathname === '/settings'
-                ? 'bg-blue-50 text-secondary font-semibold'
-                : 'text-ink-secondary hover:bg-surface-elevated hover:text-ink-primary'
+                ? 'bg-ocean-accent/20 text-ocean-aqua font-semibold border-l-2 border-ocean-aqua'
+                : 'text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary'
             }`}
             title="Settings"
           >
             <Settings className="w-4 h-4 text-ink-secondary shrink-0" />
             {!collapsed && <span>{t('nav.settings')}</span>}
           </button>
+
+          {/* Help & Support Button */}
+          <button
+            onClick={() => setHelpOpen(true)}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary transition-colors"
+            title="Help & Support"
+          >
+            <HelpCircle className="w-4 h-4 text-ocean-aqua shrink-0" />
+            {!collapsed && <span>Help & Support</span>}
+          </button>
         </div>
 
         {/* User Profile Footer */}
-        <div className="p-3 border-t border-surface-border bg-surface">
+        <div className="p-3 border-t border-ocean-border bg-ocean-surface">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-subtle">
+              <div className="w-8 h-8 rounded-full bg-ocean-accent border border-ocean-aqua/30 text-ink-primary flex items-center justify-center font-bold text-xs shrink-0 shadow-subtle">
                 {user ? user.name.charAt(0).toUpperCase() : 'G'}
               </div>
               {!collapsed && (
@@ -351,7 +366,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                 {user ? (
                   <button
                     onClick={logout}
-                    className="p-1.5 rounded-lg text-ink-secondary hover:text-status-error hover:bg-surface-elevated transition-colors"
+                    className="p-1.5 rounded-lg text-ink-secondary hover:text-status-error hover:bg-ocean-elevated transition-colors"
                     title={t('nav.logout')}
                     aria-label="Logout"
                   >
@@ -360,7 +375,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                 ) : (
                   <button
                     onClick={() => navigate('/login')}
-                    className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-primary text-white hover:bg-primary-dark transition-colors"
+                    className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-ocean-accent text-ink-primary hover:bg-ocean-accent/80 border border-ocean-aqua/30 transition-colors"
                   >
                     {t('nav.login')}
                   </button>
@@ -373,16 +388,16 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
 
       {/* Delete Confirmation Modal */}
       {deletingId && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-surface-border rounded-2xl max-w-sm w-full p-6 shadow-floating animate-fade-in">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-ocean-surface border border-ocean-border rounded-2xl max-w-sm w-full p-6 shadow-floating animate-fade-in">
             <h3 className="font-bold text-base text-ink-primary">Delete Conversation</h3>
             <p className="text-xs text-ink-secondary mt-2 leading-relaxed">
-              Are you sure you want to delete this conversation and all associated records? This action cannot be undone.
+              Are you sure you want to delete this conversation and all associated hydrogeological inquiries? This action cannot be undone.
             </p>
             <div className="flex items-center justify-end gap-2.5 mt-6">
               <button
                 onClick={() => setDeletingId(null)}
-                className="px-3 py-1.5 text-xs text-ink-secondary hover:text-ink-primary rounded-lg transition-colors border border-surface-border hover:bg-surface-elevated"
+                className="px-3 py-1.5 text-xs text-ink-secondary hover:text-ink-primary rounded-lg transition-colors border border-ocean-border hover:bg-ocean-elevated"
               >
                 Cancel
               </button>
@@ -391,6 +406,72 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                 className="px-3.5 py-1.5 text-xs font-semibold bg-status-error text-white hover:bg-red-700 rounded-lg transition-colors shadow-subtle"
               >
                 Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Help & Support Modal */}
+      {helpOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-ocean-surface border border-ocean-border rounded-2xl max-w-lg w-full p-6 shadow-floating animate-fade-in">
+            <div className="flex items-center justify-between pb-3 border-b border-ocean-border">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-ocean-accent/20 border border-ocean-aqua/30 text-ocean-aqua flex items-center justify-center">
+                  <HelpCircle className="w-4 h-4" />
+                </div>
+                <h3 className="font-bold text-sm text-ink-primary">INGRES Virtual Assistant Help & Support</h3>
+              </div>
+              <button
+                onClick={() => setHelpOpen(false)}
+                className="p-1 rounded-lg text-ink-muted hover:text-ink-primary hover:bg-ocean-elevated transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4 text-xs text-ink-secondary leading-relaxed">
+              <div>
+                <h4 className="font-semibold text-ink-primary mb-1">About IN-GRES AI</h4>
+                <p>
+                  IN-GRES AI is an intelligent virtual assistant developed for the Central Ground Water Board (CGWB), Ministry of Jal Shakti. It uses retrieval-augmented generation (RAG) grounded in national groundwater assessments (2014–2024).
+                </p>
+              </div>
+
+              <div>
+                <h4 className="font-semibold text-ink-primary mb-1">Supported Query Types</h4>
+                <ul className="list-disc list-inside space-y-1 text-ink-secondary">
+                  <li><strong className="text-ink-primary">State & District Status:</strong> "What is the groundwater status of Indore, MP?"</li>
+                  <li><strong className="text-ink-primary">Resource Metrics:</strong> Annual extractable resource, annual draft, stage of extraction.</li>
+                  <li><strong className="text-ink-primary">Multilingual Assistance:</strong> Supports 22 official Indian languages including Hindi, Tamil, Telugu, and Bengali.</li>
+                  <li><strong className="text-ink-primary">Report Summarization:</strong> Upload PDF hydrogeological reports via the chat composer.</li>
+                </ul>
+              </div>
+
+              <div className="p-3 rounded-xl bg-ocean-bg/70 border border-ocean-border flex items-center justify-between">
+                <div>
+                  <span className="font-medium text-ink-primary block">Official CGWB Portal</span>
+                  <span className="text-[11px] text-ink-muted">National water data access and telemetry</span>
+                </div>
+                <a
+                  href="https://cgwb.gov.in"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-ocean-accent/30 text-ocean-aqua hover:bg-ocean-accent/50 text-[11px] font-semibold transition-colors"
+                >
+                  <span>cgwb.gov.in</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <button
+                onClick={() => setHelpOpen(false)}
+                className="px-4 py-1.5 text-xs font-semibold bg-ocean-accent text-ink-primary hover:bg-ocean-accent/80 rounded-lg transition-colors border border-ocean-aqua/30"
+              >
+                Close
               </button>
             </div>
           </div>
@@ -414,12 +495,12 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
         }}
         className={`group relative flex items-center justify-between px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${
           isActive
-            ? 'bg-blue-50 text-primary font-semibold border-l-2 border-secondary'
-            : 'text-ink-secondary hover:bg-surface-elevated hover:text-ink-primary'
+            ? 'bg-ocean-elevated text-ink-primary font-semibold border-l-2 border-ocean-aqua'
+            : 'text-ink-secondary hover:bg-ocean-elevated/70 hover:text-ink-primary'
         }`}
       >
         <div className="flex items-center gap-2 overflow-hidden flex-1 mr-1">
-          {c.pinned && <Pin className="w-3 h-3 text-secondary shrink-0" />}
+          {c.pinned && <Pin className="w-3 h-3 text-ocean-aqua shrink-0" />}
           {isEditing ? (
             <input
               type="text"
@@ -431,7 +512,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                 if (e.key === 'Enter') handleSaveRename(c.id);
                 if (e.key === 'Escape') setEditingId(null);
               }}
-              className="w-full bg-white border border-secondary rounded px-1.5 py-0.5 text-xs text-ink-primary focus:outline-none"
+              className="w-full bg-ocean-bg border border-ocean-aqua rounded px-1.5 py-0.5 text-xs text-ink-primary focus:outline-none"
               onClick={(e) => e.stopPropagation()}
             />
           ) : (
@@ -447,7 +528,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                 e.stopPropagation();
                 setMenuOpenId(menuOpenId === c.id ? null : c.id);
               }}
-              className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-surface text-ink-muted hover:text-ink-primary transition-opacity"
+              className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-ocean-surface text-ink-muted hover:text-ink-primary transition-opacity"
               title="Options"
               aria-label="Conversation options"
             >
@@ -464,7 +545,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                   }}
                 />
                 <div
-                  className="absolute right-0 top-full mt-1 w-32 rounded-lg border border-surface-border bg-surface p-1 z-50 shadow-floating"
+                  className="absolute right-0 top-full mt-1 w-32 rounded-lg border border-ocean-border bg-ocean-surface p-1 z-50 shadow-floating"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <button
@@ -472,14 +553,14 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                       togglePinConversation(c.id);
                       setMenuOpenId(null);
                     }}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left hover:bg-surface-elevated text-ink-primary text-xs"
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left hover:bg-ocean-elevated text-ink-primary text-xs"
                   >
                     {c.pinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
                     <span>{c.pinned ? 'Unpin' : 'Pin'}</span>
                   </button>
                   <button
                     onClick={() => handleStartRename(c)}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left hover:bg-surface-elevated text-ink-primary text-xs"
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left hover:bg-ocean-elevated text-ink-primary text-xs"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                     <span>Rename</span>
@@ -489,7 +570,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                       setDeletingId(c.id);
                       setMenuOpenId(null);
                     }}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left hover:bg-red-50 text-status-error text-xs"
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left hover:bg-red-950/40 text-status-error text-xs"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete</span>

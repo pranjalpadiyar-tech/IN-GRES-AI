@@ -4,6 +4,7 @@ import { ChatMessage } from './ChatMessage';
 import { ChatComposer } from './ChatComposer';
 import { SuggestedPrompts } from './SuggestedPrompts';
 import { TopNav } from '../layout/TopNav';
+import { OceanBackground } from '../common/OceanBackground';
 
 interface ChatWorkspaceProps {
   onToggleSidebar?: () => void;
@@ -18,12 +19,15 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onToggleSidebar })
   }, [messages, generating]);
 
   return (
-    <div className="relative flex-1 flex flex-col h-screen overflow-hidden bg-background">
+    <div className="relative flex-1 flex flex-col h-screen overflow-hidden bg-ocean-bg">
+      {/* Realistic Animated Ocean Environment */}
+      <OceanBackground />
+
       {/* Enterprise Top Navigation */}
       <TopNav onToggleSidebar={onToggleSidebar} />
 
       {/* Main Conversation Stream */}
-      <main className="flex-1 overflow-y-auto scrollbar-thin">
+      <main className="flex-1 overflow-y-auto scrollbar-thin relative z-10">
         {messages.length === 0 ? (
           <SuggestedPrompts />
         ) : (
@@ -41,7 +45,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onToggleSidebar })
       </main>
 
       {/* Message Composer Container */}
-      <footer className="shrink-0 bg-surface border-t border-surface-border">
+      <footer className="shrink-0 bg-ocean-surface/90 border-t border-ocean-border backdrop-blur-md relative z-10">
         <ChatComposer />
       </footer>
     </div>

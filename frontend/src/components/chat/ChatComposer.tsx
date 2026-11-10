@@ -125,8 +125,8 @@ export const ChatComposer: React.FC = () => {
   };
 
   return (
-    <div className="p-4 bg-surface max-w-4xl mx-auto w-full">
-      <div className="relative rounded-2xl bg-surface border border-surface-border shadow-card focus-within:border-secondary focus-within:ring-2 focus-within:ring-secondary/15 transition-all">
+    <div className="p-4 bg-ocean-surface/90 backdrop-blur-md max-w-4xl mx-auto w-full">
+      <div className="relative rounded-2xl bg-ocean-bg/90 border border-ocean-border shadow-floating focus-within:border-ocean-aqua focus-within:ring-2 focus-within:ring-ocean-aqua/20 transition-all">
         {/* Hidden File Input */}
         <input
           type="file"
@@ -155,12 +155,12 @@ export const ChatComposer: React.FC = () => {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="p-2 rounded-lg text-ink-secondary hover:text-primary hover:bg-surface-elevated transition-colors"
+            className="p-2 rounded-lg text-ink-secondary hover:text-ocean-aqua hover:bg-ocean-elevated transition-colors"
             title="Attach Groundwater Report (PDF)"
             aria-label="Attach PDF"
           >
             {uploading ? (
-              <Loader2 className="w-4 h-4 animate-spin text-secondary" />
+              <Loader2 className="w-4 h-4 animate-spin text-ocean-aqua" />
             ) : (
               <Paperclip className="w-4 h-4" />
             )}
@@ -171,8 +171,8 @@ export const ChatComposer: React.FC = () => {
             onClick={toggleSpeech}
             className={`p-2 rounded-lg transition-colors ${
               isListening
-                ? 'bg-red-50 text-status-error animate-pulse'
-                : 'text-ink-secondary hover:text-primary hover:bg-surface-elevated'
+                ? 'bg-red-950/60 text-status-error animate-pulse border border-red-500/50'
+                : 'text-ink-secondary hover:text-ocean-aqua hover:bg-ocean-elevated'
             }`}
             title={isListening ? 'Listening... click to stop' : 'Voice Input (Hindi / English)'}
             aria-label="Voice input"
@@ -187,7 +187,7 @@ export const ChatComposer: React.FC = () => {
             <button
               type="button"
               onClick={stopGeneration}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-50 text-status-error hover:bg-red-100 text-xs font-semibold transition-colors border border-red-200"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-950/50 text-status-error hover:bg-red-900/50 text-xs font-semibold transition-colors border border-red-500/40"
               title="Stop Generation"
               aria-label="Stop generation"
             >
@@ -199,11 +199,11 @@ export const ChatComposer: React.FC = () => {
               type="button"
               onClick={handleSend}
               disabled={!input.trim()}
-              className="flex items-center justify-center p-2 rounded-xl bg-primary text-white hover:bg-primary-dark disabled:opacity-40 disabled:hover:bg-primary transition-all shadow-subtle"
+              className="flex items-center justify-center p-2 rounded-xl bg-ocean-accent text-ink-primary hover:bg-ocean-accent/80 disabled:opacity-35 disabled:hover:bg-ocean-accent transition-all shadow-subtle border border-ocean-aqua/30"
               title="Send Message (Enter)"
               aria-label="Send message"
             >
-              <Send className="w-4 h-4" />
+              <Send className="w-4 h-4 text-white" />
             </button>
           )}
         </div>

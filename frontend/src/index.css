@@ -3,13 +3,13 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 body {
   margin: 0;
-  background-color: #F8FAFC;
-  color: #1E293B;
+  background-color: #061827;
+  color: #F1F5F9;
   font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
@@ -17,24 +17,24 @@ body {
 }
 
 ::selection {
-  background: rgba(37, 99, 235, 0.15);
-  color: #17365D;
+  background: rgba(54, 187, 208, 0.28);
+  color: #F1F5F9;
 }
 
-/* Minimalist Clean Scrollbars */
+/* Minimalist Clean Ocean Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #061827;
 }
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #244254;
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #087EA4;
 }
 
 /* Reduced motion support */
@@ -49,19 +49,19 @@ body {
   }
 }
 
-/* Leaflet Clean Theme */
+/* Leaflet Clean Ocean Theme */
 .leaflet-container {
-  background-color: #F8FAFC !important;
+  background-color: #061827 !important;
   font-family: inherit;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: #FFFFFF !important;
-  color: #1E293B !important;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
+  background: #0A2638 !important;
+  color: #F1F5F9 !important;
+  border: 1px solid #244254;
+  border-radius: 10px;
+  box-shadow: 0 12px 30px -5px rgba(0, 0, 0, 0.5);
 }
 
 .leaflet-popup-content {
