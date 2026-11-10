@@ -19,6 +19,10 @@ export interface SourceCitation {
   page?: number;
   url?: string;
   excerpt: string;
+  category?: string;
+  reliability?: string;
+  source_type?: string;
+  published_date?: string;
 }
 
 export interface Message {

@@ -11,7 +11,9 @@ from app.api.v1.users import router as users_router
 from app.api.v1.admin import router as admin_router
 from app.api.v1.groundwater import router as gw_router
 from app.api.v1.documents import router as doc_router
+from app.api.v1.sources import router as sources_router
 from app.services.groundwater_service import SEED_STATIONS
+from app.services.sources_registry import sources_registry
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("in_gres_ai")
@@ -26,6 +28,7 @@ async def lifespan(app: FastAPI):
         if db.groundwater_data.count_documents({}) == 0:
             db.groundwater_data.insert_many([s.copy() for s in SEED_STATIONS])
             logger.info("Seeded initial Central Ground Water Board observation stations.")
+        sources_registry.sync_to_db(db)
     except Exception as e:
         logger.warning(f"MongoDB connection warning on startup: {e}")
     yield
@@ -59,6 +62,7 @@ app.include_router(users_router, prefix=api_prefix)
 app.include_router(admin_router, prefix=api_prefix)
 app.include_router(gw_router, prefix=api_prefix)
 app.include_router(doc_router, prefix=api_prefix)
+app.include_router(sources_router, prefix=api_prefix)
 
 @app.get("/")
 def root():

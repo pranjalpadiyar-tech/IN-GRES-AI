@@ -29,6 +29,15 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: Optional[str] = os.getenv("OPENAI_API_KEY", None)
     LLM_MODEL: str = os.getenv("LLM_MODEL", "gemini-1.5-flash")
     EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "text-embedding-004")
+
+    # Multi-Source Internet Research & Web Search
+    WEB_SEARCH_PROVIDER: str = os.getenv("WEB_SEARCH_PROVIDER", "duckduckgo")  # duckduckgo, tavily, serpapi
+    WEB_SEARCH_API_KEY: Optional[str] = os.getenv("WEB_SEARCH_API_KEY", None)
+    TAVILY_API_KEY: Optional[str] = os.getenv("TAVILY_API_KEY", None)
+    SERPAPI_API_KEY: Optional[str] = os.getenv("SERPAPI_API_KEY", None)
+    WEB_SEARCH_MAX_RESULTS: int = int(os.getenv("WEB_SEARCH_MAX_RESULTS", "5"))
+    WEB_SEARCH_CACHE_TTL_HOURS: int = int(os.getenv("WEB_SEARCH_CACHE_TTL_HOURS", "24"))
+    ENABLE_LIVE_WEB_SEARCH: bool = os.getenv("ENABLE_LIVE_WEB_SEARCH", "true").lower() in ("true", "1", "yes")
     
     # CORS
     CORS_ORIGINS: List[str] = [

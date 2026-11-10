@@ -88,6 +88,17 @@ class DatabaseManager:
             # System settings
             db.system_settings.create_index([("key", ASCENDING)], unique=True)
 
+            # Trusted Sources Registry
+            db.trusted_sources.create_index([("id", ASCENDING)], unique=True)
+            db.trusted_sources.create_index([("domain", ASCENDING)])
+            db.trusted_sources.create_index([("category", ASCENDING)])
+            db.trusted_sources.create_index([("credibility_tier", ASCENDING)])
+            db.trusted_sources.create_index([("is_active", ASCENDING)])
+
+            # Live Search Cache
+            db.search_cache.create_index([("query_hash", ASCENDING)], unique=True)
+            db.search_cache.create_index([("timestamp", DESCENDING)])
+
             logger.info("All MongoDB indexes ensured successfully.")
         except Exception as e:
             logger.warning(f"Error ensuring MongoDB indexes: {e}")

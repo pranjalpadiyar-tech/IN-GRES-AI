@@ -14,6 +14,10 @@ class SourceCitation(BaseModel):
     page: Optional[int] = None
     url: Optional[str] = None
     excerpt: str
+    category: Optional[str] = None
+    reliability: Optional[str] = None
+    source_type: Optional[str] = None  # "official_db", "live_search", "knowledge_base", "academic_research"
+    published_date: Optional[str] = None
 
 class MessageCreate(BaseModel):
     content: str = Field(..., min_length=1)

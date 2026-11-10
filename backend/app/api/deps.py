@@ -127,6 +127,9 @@ def require_roles(*allowed_roles: UserRole):
         return current_user
     return role_checker
 
+require_admin = require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
+require_researcher_or_admin = require_roles(UserRole.RESEARCHER, UserRole.ADMIN, UserRole.SUPER_ADMIN)
+
 def log_audit_event(
     db,
     action: str,

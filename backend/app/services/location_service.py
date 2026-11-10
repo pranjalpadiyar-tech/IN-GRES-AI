@@ -250,7 +250,14 @@ class LocationService:
             # Clean stop words
             loc1 = re.sub(r'^(?:the|between|levels?\s+in)\s+', '', loc1).strip()
             loc2 = re.sub(r'\s+(?:in|levels?|groundwater|\?)$', '', loc2).strip()
-            if loc1 and loc2 and loc1 != loc2:
+
+            thematic_stops = {"policy", "policies", "management", "technique", "techniques", "system", "quality", "contamination", "country", "countries"}
+            if any(ts in loc1.lower().split() or ts in loc2.lower().split() for ts in thematic_stops):
+                return None
+
+            is_loc1_valid = loc1.lower() in self._cities_map or loc1.lower() in INDIAN_STATES_MAP
+            is_loc2_valid = loc2.lower() in self._cities_map or loc2.lower() in INDIAN_STATES_MAP
+            if (is_loc1_valid or is_loc2_valid) and loc1 and loc2 and loc1 != loc2:
                 return loc1, loc2
 
         # English pattern 2: X vs Y
@@ -258,7 +265,7 @@ class LocationService:
         if en_comp2:
             loc1 = en_comp2.group(1).strip()
             loc2 = en_comp2.group(2).strip()
-            stop = {"compare", "groundwater", "water", "level", "levels", "difference", "between"}
+            stop = {"compare", "groundwater", "water", "level", "levels", "difference", "between", "policy", "policies"}
             if loc1 not in stop and loc2 not in stop:
                 return loc1, loc2
 
@@ -307,8 +314,12 @@ class LocationService:
             return None
         q_lower = query.lower().strip()
 
-        # Step 0: National Level Check
-        if re.search(r'\b(india|all\s*india|national|country|pan\s*india)\b', q_lower) or re.search(r'(भारत|देश|राष्ट्रीय)', query):
+        # Step 0: National Level Check (skip if query is a thematic research, causes, contamination, or policy question)
+        thematic_non_location = bool(
+            re.search(r'\b(cause|causes|why.*deplet|why.*declin|karan|karanon|contaminat\w*|pollut\w*|arsenic|fluoride|nitrate|salin\w*|policy|policies|compare|comparison|latest|research|findings|study|studies|shodh|pradushan|recharge|technique\w*|method\w*|benefit\w*|advantage\w*)\b', q_lower) or
+            re.search(r'(कारण|प्रदूषण|नीति|शोध|अनुसंधान|पुनर्भरण|तकनीक|लाभ)', query)
+        )
+        if not thematic_non_location and (re.search(r'\b(india|all\s*india|national|country|pan\s*india)\b', q_lower) or re.search(r'(भारत|देश|राष्ट्रीय)', query)):
             has_sublocation = False
             for state_key in INDIAN_STATES_MAP:
                 if self._matches_key(state_key, q_lower, query):
@@ -679,6 +690,7 @@ class LocationService:
                     f"* **नाजुक (Critical):** {sm.get('critical_units')} ब्लॉक\n"
                     f"* **अति-दोहित (Over-Exploited):** {sm.get('over_exploited_units')} ब्लॉक\n"
                     f"* **लवणीय (Saline):** {sm.get('saline_units')} ब्लॉक\n\n"
+                    f"**क्षेत्रीय संवेदनशीलता:** मालवा पठार के पश्चिमी जिले (विशेष रूप से इंदौर और उज्जैन) सघन नलकूप सिंचाई के कारण स्थानीय रूप से अति-दोहित (Over-Exploited) श्रेणी में हैं।\n\n"
                     f"> **सत्यापित स्रोत:** CGWB राष्ट्रीय भूजल संसाधन आकलन (2024)। विस्तृत ब्लॉक स्तर हेतु GIS मैप देखें।"
                 )
             return (
@@ -693,6 +705,7 @@ class LocationService:
                 f"* **Critical:** {sm.get('critical_units')} units\n"
                 f"* **Over-Exploited:** {sm.get('over_exploited_units')} units\n"
                 f"* **Saline:** {sm.get('saline_units')} units\n\n"
+                f"**Regional Vulnerability:** Western districts located on the Malwa Plateau (notably Indore and Ujjain) experience localized stress and over-exploitation due to intensive tube-well irrigation.\n\n"
                 f"> **Verified Source:** CGWB Dynamic Ground Water Resources Assessment of India (2024)."
             )
 
