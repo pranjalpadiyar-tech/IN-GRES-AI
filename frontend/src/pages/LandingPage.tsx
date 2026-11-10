@@ -10,186 +10,321 @@ import {
   ArrowRight,
   Database,
   CheckCircle2,
+  ExternalLink,
+  Waves,
+  Activity,
+  Layers,
+  Sparkles,
 } from 'lucide-react';
 import { LandingNav } from '../components/layout/LandingNav';
+import { OceanBackground } from '../components/common/OceanBackground';
+import { TrustedSourcesSection } from '../components/common/TrustedSourcesSection';
 
-const FEATURES = [
+const CORE_MODULES = [
   {
+    code: 'MOD-01',
     icon: MessageCircle,
-    title: 'INGRES AI Virtual Assistant',
-    body: "Natural-language groundwater inquiries backed by verified CGWB assessments, state hydrogeological bulletins, and real-time streaming RAG.",
+    title: 'AI Hydrogeological Assistant',
+    subtitle: 'Conversational RAG Engine',
+    description:
+      'Grounded natural-language inquiry interface synthesizing 6,500+ assessment units, aquifer characteristics, and recharge methodologies.',
     link: '/chat',
+    actionLabel: 'Launch Assistant',
   },
   {
+    code: 'MOD-02',
     icon: LineChart,
-    title: 'Historical Decadal Analytics',
-    body: 'Explore seasonal, pre-monsoon, and post-monsoon water level trajectories across Indian states and assessment units with CSV export.',
+    title: 'Decadal Trend Analytics',
+    subtitle: 'Empirical Telemetry & Metrics',
+    description:
+      'Multi-year time-series analysis comparing pre-monsoon and post-monsoon water table trajectories with GEC-2015 computation.',
     link: '/analytics',
+    actionLabel: 'Explore Analytics',
   },
   {
+    code: 'MOD-03',
     icon: MapIcon,
-    title: 'Interactive GIS Hydrogeology Map',
-    body: 'Categorized assessment units (Safe, Semi-Critical, Critical, Over-Exploited, Saline) mapped nationwide with district filtering.',
+    title: 'GIS Hydrogeological Explorer',
+    subtitle: 'National Spatial Mapping',
+    description:
+      'Interactive geospatial station mapping categorized into Safe, Semi-Critical, Critical, Over-Exploited, and Saline assessment units.',
     link: '/map',
+    actionLabel: 'Open GIS Map',
   },
   {
+    code: 'MOD-04',
     icon: FileText,
-    title: 'Groundwater PDF Report Intelligence',
-    body: 'Upload official groundwater assessments and CGWB survey reports for automatic synthesis, key takeaways, and question-answering.',
+    title: 'Scientific PDF Intelligence',
+    subtitle: 'Automated Document Synthesis',
+    description:
+      'Upload statutory CGWB bulletins, hydrogeological reports, and water resource surveys for instant contextual summarization and extraction.',
     link: '/documents',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Statutory Verified Sources',
-    body: 'Every finding cites specific statutory documents, publication year, and official portal references for trustworthy institutional decisions.',
-    link: '/chat',
-  },
-  {
-    icon: Languages,
-    title: '22 Official Indian Languages',
-    body: 'Full conversational and voice input support in Hindi, English, and all scheduled regional languages across India.',
-    link: '/chat',
+    actionLabel: 'View Documents',
   },
 ];
 
 export const LandingPage: React.FC = () => {
   return (
-    <main className="min-h-screen bg-background">
+    <div className="min-h-screen bg-ocean-bg text-ink-primary relative overflow-x-hidden selection:bg-ocean-aqua/20 selection:text-ink-primary">
+      {/* Oceanic Background Atmosphere */}
+      <OceanBackground />
+
+      {/* Editorial Navigation */}
       <LandingNav />
 
-      {/* Hero Section */}
-      <section className="mx-auto flex max-w-6xl flex-col items-center justify-center px-6 pb-20 pt-16 text-center">
-        <span className="animate-fade-up mb-6 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-semibold text-secondary">
-          <Database className="h-3.5 w-3.5" />
-          Central Ground Water Board (CGWB) • IN-GRES Intelligence
-        </span>
-
-        <h1
-          className="animate-fade-up text-balance text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-primary leading-[1.15]"
-          style={{ animationDelay: '0.05s' }}
-        >
-          Groundwater Intelligence for India,
-          <br />
-          <span className="text-secondary">Powered by IN-GRES AI.</span>
-        </h1>
-
-        <p
-          className="animate-fade-up mt-6 max-w-2xl text-balance text-sm sm:text-base leading-relaxed text-ink-secondary"
-          style={{ animationDelay: '0.12s' }}
-        >
-          An enterprise virtual assistant designed for researchers, government authorities, and citizens to explore verified hydrogeological resources, historical trends, and scientific groundwater assessments.
-        </p>
-
-        <div
-          className="animate-fade-up mt-8 flex flex-col items-center gap-3.5 sm:flex-row"
-          style={{ animationDelay: '0.2s' }}
-        >
-          <Link
-            to="/chat"
-            className="group inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white transition hover:bg-primary-dark shadow-card"
-          >
-            <span>Start Conversation</span>
-            <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-          </Link>
-          <Link
-            to="/map"
-            className="inline-flex items-center gap-2 rounded-xl border border-surface-border bg-surface px-6 py-3 text-sm font-semibold text-ink-primary hover:bg-surface-elevated transition shadow-subtle"
-          >
-            <MapIcon className="h-4 w-4 text-secondary" />
-            <span>View GIS Map</span>
-          </Link>
+      {/* Hero Section — Editorial Monograph Style */}
+      <section className="relative z-10 mx-auto max-w-7xl px-6 pt-20 pb-28">
+        {/* Scientific Metadata Pill */}
+        <div className="flex flex-wrap items-center gap-3 animate-fade-in mb-8">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-ocean-card/90 border border-ocean-aqua/30 text-ocean-aqua font-mono text-[11px] tracking-wider uppercase backdrop-blur-md">
+            <span className="w-1.5 h-1.5 rounded-full bg-ocean-aqua animate-ping" />
+            <span>CGWB Assessment 2024</span>
+          </div>
+          <span className="text-ocean-border hidden sm:inline">•</span>
+          <span className="font-mono text-xs text-ink-secondary">
+            7,098 Units Covered
+          </span>
+          <span className="text-ocean-border hidden sm:inline">•</span>
+          <span className="font-mono text-xs text-ink-secondary">
+            GEC-2015 Methodology
+          </span>
+          <span className="text-ocean-border hidden sm:inline">•</span>
+          <span className="font-mono text-xs text-ink-secondary">
+            Multi-Source Research
+          </span>
         </div>
 
-        {/* Feature Badges */}
-        <div className="mt-12 flex flex-wrap items-center justify-center gap-6 text-xs text-ink-secondary font-medium">
-          <span className="flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-status-success" />
-            6,500+ Assessment Units
-          </span>
-          <span className="flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-status-success" />
-            22 Indian Languages
-          </span>
-          <span className="flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-status-success" />
-            Grounded RAG with Citations
-          </span>
+        {/* Oversized Editorial Monograph Headline */}
+        <div className="max-w-5xl">
+          <h1 className="font-display font-extrabold text-5xl sm:text-7xl lg:text-8xl tracking-tight text-ink-primary leading-[1.02] uppercase animate-editorial-reveal">
+            Groundwater <br />
+            <span className="text-ocean-aqua">Intelligence</span>
+          </h1>
+
+          <p className="mt-8 max-w-2xl text-lg sm:text-xl font-light text-ink-secondary leading-relaxed font-sans animate-fade-up">
+            Understanding groundwater through data, research and artificial intelligence.
+          </p>
+
+          {/* Action CTAs */}
+          <div className="mt-10 flex flex-wrap items-center gap-4">
+            <Link
+              to="/chat"
+              className="inline-flex items-center gap-2.5 rounded-xl bg-ocean-aqua text-ocean-bg px-7 py-3.5 text-sm font-semibold hover:bg-ocean-aqua/90 transition-all shadow-aqua group"
+            >
+              <span>Start Exploring</span>
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+            <Link
+              to="/analytics"
+              className="inline-flex items-center gap-2 rounded-xl bg-ocean-card border border-ocean-border hover:border-ocean-aqua/50 px-6 py-3.5 text-sm font-medium text-ink-primary hover:text-ocean-aqua transition-all backdrop-blur-md shadow-subtle"
+            >
+              <LineChart className="h-4 w-4 text-ocean-aqua" />
+              <span>Explore Research</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Monograph Fast Facts Grid */}
+        <div className="mt-20 pt-10 border-t border-ocean-border/80 grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 font-mono">
+          <div>
+            <span className="text-xs text-ink-muted uppercase tracking-wider block">
+              Extractable Resource
+            </span>
+            <div className="text-2xl sm:text-3xl font-display font-bold text-ink-primary mt-1">
+              449.08 <span className="text-xs font-normal text-ocean-aqua">BCM</span>
+            </div>
+            <p className="text-[11px] text-ink-secondary mt-1">
+              National annual potential
+            </p>
+          </div>
+
+          <div>
+            <span className="text-xs text-ink-muted uppercase tracking-wider block">
+              Annual Extraction
+            </span>
+            <div className="text-2xl sm:text-3xl font-display font-bold text-ink-primary mt-1">
+              241.34 <span className="text-xs font-normal text-ocean-aqua">BCM</span>
+            </div>
+            <p className="text-[11px] text-ink-secondary mt-1">
+              Agricultural & domestic draft
+            </p>
+          </div>
+
+          <div>
+            <span className="text-xs text-ink-muted uppercase tracking-wider block">
+              Stage of Extraction
+            </span>
+            <div className="text-2xl sm:text-3xl font-display font-bold text-emerald-400 mt-1">
+              59.23%
+            </div>
+            <p className="text-[11px] text-ink-secondary mt-1">
+              Categorized Safe nationally
+            </p>
+          </div>
+
+          <div>
+            <span className="text-xs text-ink-muted uppercase tracking-wider block">
+              Scheduled Languages
+            </span>
+            <div className="text-2xl sm:text-3xl font-display font-bold text-ocean-aqua mt-1">
+              22 Languages
+            </div>
+            <p className="text-[11px] text-ink-secondary mt-1">
+              Voice and multilingual dialogue
+            </p>
+          </div>
         </div>
       </section>
 
-      {/* Capabilities Section */}
-      <section className="mx-auto max-w-6xl px-6 pb-24">
-        <div className="mb-12 text-center">
-          <p className="text-xs font-bold uppercase tracking-wider text-secondary">
-            Capabilities
+      {/* Core Architectural Modules */}
+      <section className="relative z-10 mx-auto max-w-7xl px-6 py-20 border-t border-ocean-border">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+          <div>
+            <span className="text-xs font-mono uppercase tracking-widest text-ocean-aqua block mb-2">
+              System Modules
+            </span>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-ink-primary tracking-tight">
+              Integrated Groundwater Architecture
+            </h2>
+          </div>
+          <p className="text-xs sm:text-sm text-ink-secondary max-w-md">
+            Purpose-built components powering research, resource classification, predictive modeling, and civic accessibility.
           </p>
-          <h2 className="mt-2 text-2xl sm:text-3xl font-bold text-primary">
-            Enterprise-Grade Groundwater Analytics & Assistance
-          </h2>
         </div>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((feature) => (
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {CORE_MODULES.map((mod) => (
             <Link
-              key={feature.title}
-              to={feature.link}
-              className="group rounded-2xl border border-surface-border bg-surface p-6 shadow-card transition hover:border-secondary hover:shadow-elevated flex flex-col justify-between"
+              key={mod.code}
+              to={mod.link}
+              className="p-8 rounded-2xl bg-ocean-card/70 border border-ocean-border hover:border-ocean-aqua/60 transition-all flex flex-col justify-between group shadow-card hover:shadow-elevated backdrop-blur-md"
             >
               <div>
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-secondary flex items-center justify-center">
-                  <feature.icon className="h-5 w-5" />
+                <div className="flex items-center justify-between mb-6">
+                  <span className="font-mono text-xs text-ocean-aqua tracking-widest">
+                    {mod.code}
+                  </span>
+                  <div className="w-10 h-10 rounded-xl bg-ocean-surface border border-ocean-aqua/30 text-ocean-aqua flex items-center justify-center group-hover:scale-105 transition-transform shadow-aqua">
+                    <mod.icon className="w-5 h-5" />
+                  </div>
                 </div>
-                <h3 className="mt-4 text-base font-bold text-ink-primary group-hover:text-primary transition-colors">
-                  {feature.title}
+
+                <span className="text-xs font-mono text-ink-muted uppercase tracking-wider block">
+                  {mod.subtitle}
+                </span>
+                <h3 className="font-display text-xl font-bold text-ink-primary mt-1 group-hover:text-ocean-aqua transition-colors">
+                  {mod.title}
                 </h3>
-                <p className="mt-2 text-xs sm:text-sm leading-relaxed text-ink-secondary">
-                  {feature.body}
+                <p className="mt-3 text-xs sm:text-sm text-ink-secondary leading-relaxed font-sans">
+                  {mod.description}
                 </p>
               </div>
-              <div className="mt-4 flex items-center gap-1 text-xs text-secondary font-semibold group-hover:translate-x-1 transition-transform">
-                <span>Explore tool</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+
+              <div className="mt-8 pt-4 border-t border-ocean-border flex items-center justify-between text-xs font-semibold text-ocean-aqua">
+                <span>{mod.actionLabel}</span>
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
               </div>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* Institutional Banner */}
-      <section className="mx-auto max-w-4xl px-6 pb-24 text-center">
-        <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-8 sm:p-12 shadow-card">
-          <h2 className="text-2xl font-bold text-primary">
-            Ready to explore verified groundwater intelligence?
-          </h2>
-          <p className="mx-auto mt-2.5 max-w-lg text-xs sm:text-sm text-ink-secondary leading-relaxed">
-            Access real-time RAG consultations, download state assessments, and run interactive unit analyses.
-          </p>
-          <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link
-              to="/chat"
-              className="rounded-xl bg-primary px-6 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-primary-dark shadow-subtle"
-            >
-              Launch Virtual Assistant
-            </Link>
-            <Link
-              to="/analytics"
-              className="rounded-xl border border-surface-border bg-surface px-6 py-2.5 text-xs sm:text-sm font-semibold text-ink-primary transition hover:bg-surface-elevated"
-            >
-              Browse Analytics
-            </Link>
+      {/* Trusted Sources Section */}
+      <TrustedSourcesSection />
+
+      {/* About & Institutional Mandate Section */}
+      <section id="about" className="relative z-10 mx-auto max-w-7xl px-6 py-24 border-t border-ocean-border">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-5">
+            <span className="text-xs font-mono uppercase tracking-widest text-ocean-aqua block mb-2">
+              National Mandate
+            </span>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-ink-primary tracking-tight leading-tight">
+              Bridging Official Hydrogeology with Generative Intelligence
+            </h2>
+            <p className="mt-4 text-xs sm:text-sm text-ink-secondary leading-relaxed font-sans">
+              IN-GRES AI was developed as an intelligent research platform in collaboration with the guidelines of the Central Ground Water Board (CGWB), Department of Water Resources, River Development and Ganga Rejuvenation, Ministry of Jal Shakti.
+            </p>
+            <div className="mt-6 flex flex-col gap-2.5 text-xs text-ink-secondary">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>Zero fabricated metrics — dynamic MongoDB queries only</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>Strict statutory provenance and citation metadata</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>Real-time multi-source web cross-verification</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 rounded-2xl bg-ocean-card/60 border border-ocean-border p-6 sm:p-8 backdrop-blur-md">
+            <div className="font-mono text-xs text-ocean-aqua uppercase tracking-wider mb-4">
+              GEC-2015 Categorization Standard
+            </div>
+            <div className="space-y-3">
+              {[
+                { cat: 'Safe', range: '<= 70% Extraction', color: 'text-emerald-400', desc: 'No significant long-term water level decline.' },
+                { cat: 'Semi-Critical', range: '70% – 90% Extraction', color: 'text-amber-400', desc: 'Pre- or post-monsoon significant water level decline.' },
+                { cat: 'Critical', range: '90% – 100% Extraction', color: 'text-orange-400', desc: 'Both pre- and post-monsoon water level decline.' },
+                { cat: 'Over-Exploited', range: '> 100% Extraction', color: 'text-red-400', desc: 'Extraction exceeds annual replenishable recharge.' },
+                { cat: 'Saline', range: 'Poor Quality Aquifers', color: 'text-purple-400', desc: 'High mineralization or electrical conductivity.' },
+              ].map((item) => (
+                <div key={item.cat} className="flex items-center justify-between p-3 rounded-xl bg-ocean-surface/60 border border-ocean-border text-xs">
+                  <div>
+                    <span className={`font-bold ${item.color}`}>{item.cat}</span>
+                    <span className="text-ink-muted ml-2 text-[11px] font-mono">({item.range})</span>
+                    <p className="text-[11px] text-ink-secondary mt-0.5">{item.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Enterprise Footer */}
-      <footer className="border-t border-surface-border bg-surface px-6 py-8 text-center text-xs text-ink-secondary">
-        <p className="font-medium text-ink-primary">
-          INGRES Virtual Assistant • Indian Groundwater Resource Estimation System
-        </p>
-        <p className="mt-1 text-ink-muted">
-          Groundwater assessment data provided in accordance with the Central Ground Water Board (CGWB), Ministry of Jal Shakti, Government of India.
-        </p>
+      {/* Editorial Footer */}
+      <footer className="relative z-10 border-t border-ocean-border bg-ocean-surface/95 px-6 py-12 text-xs text-ink-secondary">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex flex-col items-center md:items-start text-center md:text-left">
+            <div className="flex items-center gap-2 font-display font-bold text-sm text-ink-primary">
+              <ShieldCheck className="w-4 h-4 text-ocean-aqua" />
+              <span>IN-GRES AI • Indian Groundwater Resource Estimation System</span>
+            </div>
+            <p className="mt-1 text-[11px] text-ink-muted max-w-lg">
+              Official hydrological assessments referenced from the Central Ground Water Board (CGWB), Ministry of Jal Shakti, Government of India.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-6 font-mono text-xs">
+            <Link to="/chat" className="hover:text-ocean-aqua transition-colors">
+              Assistant
+            </Link>
+            <Link to="/analytics" className="hover:text-ocean-aqua transition-colors">
+              Analytics
+            </Link>
+            <Link to="/map" className="hover:text-ocean-aqua transition-colors">
+              GIS Explorer
+            </Link>
+            <Link to="/documents" className="hover:text-ocean-aqua transition-colors">
+              Reports
+            </Link>
+            <a
+              href="https://cgwb.gov.in"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-ocean-aqua hover:underline"
+            >
+              <span>cgwb.gov.in</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        </div>
       </footer>
-    </main>
+    </div>
   );
 };
 

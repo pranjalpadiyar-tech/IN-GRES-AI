@@ -130,21 +130,21 @@ export const OceanBackground: React.FC = () => {
 
       const elapsed = currentTime;
 
-      // 1. Base Ocean Depth Gradient (#0A2638 top to #061827 bottom)
+      // 1. Base Ocean Depth Gradient (#0B222D top to #071923 bottom)
       const depthGradient = ctx.createLinearGradient(0, 0, 0, height);
-      depthGradient.addColorStop(0, '#092435');   // Subsurface deep ocean blue
-      depthGradient.addColorStop(0.35, '#071f2f'); // Mid-depth
-      depthGradient.addColorStop(0.8, '#061827');  // Deep midnight navy
-      depthGradient.addColorStop(1, '#04111c');    // Abyssal boundary
+      depthGradient.addColorStop(0, '#0B222D');    // Subsurface deep ocean blue
+      depthGradient.addColorStop(0.35, '#091E28'); // Mid-depth transition
+      depthGradient.addColorStop(0.8, '#071923');   // Primary oceanic background
+      depthGradient.addColorStop(1, '#041018');     // Abyssal boundary
       ctx.fillStyle = depthGradient;
       ctx.fillRect(0, 0, width, height);
 
       // 2. Slow Underwater Wave / Subtle Caustic Bands (Harmonic Sine waves)
       ctx.save();
       for (let layer = 0; layer < 3; layer++) {
-        const layerPhase = elapsed * 0.0003 + layer * 2.1;
+        const layerPhase = elapsed * 0.00025 + layer * 2.1;
         const baseY = height * (0.15 + layer * 0.22);
-        const waveHeight = 18 + layer * 10;
+        const waveHeight = 16 + layer * 8;
 
         ctx.beginPath();
         ctx.moveTo(0, baseY);
@@ -166,14 +166,14 @@ export const OceanBackground: React.FC = () => {
 
         const waveGrad = ctx.createLinearGradient(0, baseY - 30, 0, baseY + 180);
         if (layer === 0) {
-          waveGrad.addColorStop(0, 'rgba(54, 187, 208, 0.045)');
-          waveGrad.addColorStop(1, 'rgba(6, 24, 39, 0)');
+          waveGrad.addColorStop(0, 'rgba(54, 201, 189, 0.045)');
+          waveGrad.addColorStop(1, 'rgba(7, 25, 35, 0)');
         } else if (layer === 1) {
-          waveGrad.addColorStop(0, 'rgba(8, 126, 164, 0.04)');
-          waveGrad.addColorStop(1, 'rgba(6, 24, 39, 0)');
+          waveGrad.addColorStop(0, 'rgba(36, 158, 148, 0.035)');
+          waveGrad.addColorStop(1, 'rgba(7, 25, 35, 0)');
         } else {
-          waveGrad.addColorStop(0, 'rgba(54, 187, 208, 0.025)');
-          waveGrad.addColorStop(1, 'rgba(6, 24, 39, 0)');
+          waveGrad.addColorStop(0, 'rgba(54, 201, 189, 0.025)');
+          waveGrad.addColorStop(1, 'rgba(7, 25, 35, 0)');
         }
 
         ctx.fillStyle = waveGrad;
@@ -194,10 +194,10 @@ export const OceanBackground: React.FC = () => {
         const targetX = originX + Math.tan(ray.angle) * reachY;
 
         const rayGrad = ctx.createLinearGradient(originX, 0, targetX, reachY);
-        rayGrad.addColorStop(0, `rgba(54, 187, 208, ${currentAlpha * 1.4})`);
-        rayGrad.addColorStop(0.3, `rgba(8, 126, 164, ${currentAlpha * 0.8})`);
-        rayGrad.addColorStop(0.7, `rgba(54, 187, 208, ${currentAlpha * 0.25})`);
-        rayGrad.addColorStop(1, 'rgba(6, 24, 39, 0)');
+        rayGrad.addColorStop(0, `rgba(54, 201, 189, ${currentAlpha * 1.3})`);
+        rayGrad.addColorStop(0.35, `rgba(36, 158, 148, ${currentAlpha * 0.7})`);
+        rayGrad.addColorStop(0.7, `rgba(54, 201, 189, ${currentAlpha * 0.2})`);
+        rayGrad.addColorStop(1, 'rgba(7, 25, 35, 0)');
 
         ctx.beginPath();
         ctx.moveTo(originX - ray.topWidth * 0.5, 0);
@@ -243,7 +243,7 @@ export const OceanBackground: React.FC = () => {
         if (p.radius > 1.4) {
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.radius * 2.2, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(54, 187, 208, ${p.alpha * 0.18})`;
+          ctx.fillStyle = `rgba(54, 201, 189, ${p.alpha * 0.18})`;
           ctx.fill();
         }
       }
@@ -258,9 +258,9 @@ export const OceanBackground: React.FC = () => {
         height * 0.5,
         Math.max(width, height) * 0.85
       );
-      vignette.addColorStop(0, 'rgba(6, 24, 39, 0.35)');
-      vignette.addColorStop(0.7, 'rgba(6, 24, 39, 0.75)');
-      vignette.addColorStop(1, 'rgba(4, 17, 28, 0.92)');
+      vignette.addColorStop(0, 'rgba(7, 25, 35, 0.35)');
+      vignette.addColorStop(0.7, 'rgba(7, 25, 35, 0.75)');
+      vignette.addColorStop(1, 'rgba(4, 16, 24, 0.92)');
 
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, width, height);

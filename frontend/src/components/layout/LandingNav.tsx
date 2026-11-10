@@ -1,113 +1,163 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Menu, X, ShieldCheck } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Menu, X, ShieldCheck, ArrowRight, BookOpen } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { LanguageSelector } from '../common/LanguageSelector';
 
 export const LandingNav: React.FC = () => {
   const [open, setOpen] = useState(false);
   const { user, loading } = useAuth();
+  const location = useLocation();
+
+  const navLinks = [
+    { label: 'Overview', to: '/' },
+    { label: 'AI Assistant', to: '/chat' },
+    { label: 'Groundwater Analytics', to: '/analytics' },
+    { label: 'GIS Explorer', to: '/map' },
+    { label: 'Research & Reports', to: '/documents' },
+    { label: 'Trusted Sources', to: '/#sources' },
+    { label: 'About', to: '/#about' },
+  ];
+
+  const handleNavClick = (to: string) => {
+    setOpen(false);
+    if (to.startsWith('/#')) {
+      const id = to.replace('/#', '');
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+  };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-surface-border bg-surface/90 backdrop-blur-md">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
-        <Link to="/" className="flex items-center gap-2.5 group">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white shadow-subtle group-hover:bg-primary-dark transition-all">
+    <header className="sticky top-0 z-40 border-b border-ocean-border bg-ocean-surface/90 backdrop-blur-xl">
+      <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+        {/* Brand / Emblem */}
+        <Link to="/" className="flex items-center gap-3 group">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ocean-card border border-ocean-aqua/40 text-ocean-aqua shadow-aqua group-hover:border-ocean-aqua transition-all">
             <ShieldCheck className="h-5 w-5" />
-          </span>
+          </div>
           <div className="flex flex-col">
-            <span className="font-bold text-base tracking-tight text-primary">
-              INGRES Assistant
+            <span className="font-display font-bold text-base tracking-tight text-ink-primary group-hover:text-ocean-aqua transition-colors">
+              IN-GRES AI
             </span>
-            <span className="text-[10px] text-ink-secondary font-medium tracking-wide">
-              Ministry of Jal Shakti • CGWB
+            <span className="font-mono text-[10px] text-ink-secondary tracking-widest uppercase">
+              Hydrogeological Intelligence
             </span>
           </div>
         </Link>
 
-        <div className="hidden items-center gap-7 text-xs font-semibold text-ink-secondary md:flex">
-          <Link to="/chat" className="hover:text-primary transition-colors">
-            Assistant
-          </Link>
-          <Link to="/analytics" className="hover:text-primary transition-colors">
-            Analytics
-          </Link>
-          <Link to="/map" className="hover:text-primary transition-colors">
-            GIS Map
-          </Link>
-          <Link to="/documents" className="hover:text-primary transition-colors">
-            Document Library
-          </Link>
+        {/* Editorial Monograph Nav Links */}
+        <div className="hidden lg:flex items-center gap-7 text-xs font-medium text-ink-secondary tracking-wide">
+          {navLinks.map((item) => (
+            item.to.startsWith('/#') ? (
+              <a
+                key={item.label}
+                href={item.to}
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleNavClick(item.to);
+                }}
+                className="hover:text-ink-primary hover:text-ocean-aqua transition-colors cursor-pointer"
+              >
+                {item.label}
+              </a>
+            ) : (
+              <Link
+                key={item.label}
+                to={item.to}
+                className={`transition-colors hover:text-ocean-aqua ${
+                  location.pathname === item.to ? 'text-ocean-aqua font-semibold' : 'hover:text-ink-primary'
+                }`}
+              >
+                {item.label}
+              </Link>
+            )
+          ))}
         </div>
 
-        <div className="hidden items-center gap-3 md:flex">
+        {/* Right CTA & Controls */}
+        <div className="hidden sm:flex items-center gap-3">
           <LanguageSelector compact />
           {!loading && user ? (
             <Link
               to="/chat"
-              className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary-dark shadow-subtle"
+              className="inline-flex items-center gap-2 rounded-xl bg-ocean-card border border-ocean-aqua/40 hover:border-ocean-aqua px-4 py-2 text-xs font-semibold text-ink-primary hover:text-ocean-aqua transition-all shadow-subtle"
             >
-              Open Assistant
+              <span>Launch Assistant</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           ) : (
-            <>
+            <div className="flex items-center gap-2">
               <Link
                 to="/login"
-                className="text-xs font-semibold text-ink-primary hover:text-primary px-2 transition-colors"
+                className="text-xs font-medium text-ink-secondary hover:text-ink-primary px-3 py-1.5 transition-colors"
               >
                 Sign In
               </Link>
               <Link
-                to="/signup"
-                className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary-dark shadow-subtle"
+                to="/chat"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-ocean-aqua text-ocean-bg px-4 py-2 text-xs font-semibold hover:bg-ocean-aqua/90 transition-all shadow-subtle"
               >
-                Get Started
+                <span>Start Exploring</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
-            </>
+            </div>
           )}
         </div>
 
+        {/* Mobile menu button */}
         <button
           onClick={() => setOpen((v) => !v)}
-          className="rounded-lg border border-surface-border p-2 text-ink-primary md:hidden hover:bg-surface-elevated transition-colors"
-          aria-label="Toggle menu"
+          className="rounded-xl border border-ocean-border p-2 text-ink-primary lg:hidden hover:bg-ocean-elevated transition-colors"
+          aria-label="Toggle navigation"
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </nav>
 
+      {/* Mobile Drawer */}
       {open && (
-        <div className="flex flex-col gap-1 border-t border-surface-border px-6 py-4 md:hidden bg-surface shadow-floating animate-fade-in">
-          {[
-            { name: 'Virtual Assistant', path: '/chat' },
-            { name: 'Groundwater Analytics', path: '/analytics' },
-            { name: 'Interactive GIS Map', path: '/map' },
-            { name: 'Document Library', path: '/documents' },
-            { name: 'PDF Summarizer', path: '/summarizer' },
-          ].map((item) => (
-            <Link
-              key={item.path}
-              to={item.path}
-              className="rounded-lg px-3 py-2 text-xs font-semibold text-ink-primary hover:bg-surface-elevated"
-              onClick={() => setOpen(false)}
-            >
-              {item.name}
-            </Link>
+        <div className="flex flex-col gap-1 border-t border-ocean-border px-6 py-5 lg:hidden bg-ocean-surface/98 backdrop-blur-xl shadow-floating animate-fade-in">
+          {navLinks.map((item) => (
+            item.to.startsWith('/#') ? (
+              <a
+                key={item.label}
+                href={item.to}
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleNavClick(item.to);
+                }}
+                className="rounded-lg px-3 py-2 text-xs font-medium text-ink-secondary hover:text-ink-primary hover:bg-ocean-elevated"
+              >
+                {item.label}
+              </a>
+            ) : (
+              <Link
+                key={item.label}
+                to={item.to}
+                className="rounded-lg px-3 py-2 text-xs font-medium text-ink-secondary hover:text-ink-primary hover:bg-ocean-elevated"
+                onClick={() => setOpen(false)}
+              >
+                {item.label}
+              </Link>
+            )
           ))}
-          <div className="mt-2 flex gap-2 border-t border-surface-border pt-3">
+          <div className="mt-3 flex gap-2 border-t border-ocean-border pt-4">
             <Link
               to="/login"
-              className="flex-1 rounded-lg border border-surface-border px-3 py-2 text-center text-xs font-semibold text-ink-primary hover:bg-surface-elevated"
+              className="flex-1 rounded-xl border border-ocean-border px-3 py-2 text-center text-xs font-medium text-ink-primary hover:bg-ocean-elevated"
               onClick={() => setOpen(false)}
             >
               Sign In
             </Link>
             <Link
-              to="/signup"
-              className="flex-1 rounded-lg bg-primary px-3 py-2 text-center text-xs font-semibold text-white shadow-subtle"
+              to="/chat"
+              className="flex-1 rounded-xl bg-ocean-aqua text-ocean-bg px-3 py-2 text-center text-xs font-semibold shadow-subtle hover:bg-ocean-aqua/90"
               onClick={() => setOpen(false)}
             >
-              Create Account
+              Start Exploring
             </Link>
           </div>
         </div>

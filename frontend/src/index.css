@@ -8,17 +8,26 @@
 
 body {
   margin: 0;
-  background-color: #061827;
-  color: #F1F5F9;
-  font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  background-color: #071923;
+  color: #F4F1E8;
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Space Grotesk', 'Sora', sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.font-editorial {
+  font-family: 'DM Serif Display', serif;
+}
+
 ::selection {
-  background: rgba(54, 187, 208, 0.28);
-  color: #F1F5F9;
+  background: rgba(54, 201, 189, 0.28);
+  color: #F4F1E8;
 }
 
 /* Minimalist Clean Ocean Scrollbars */
@@ -27,14 +36,15 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #061827;
+  background: #071923;
 }
 ::-webkit-scrollbar-thumb {
-  background: #244254;
+  background: #143543;
   border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #087EA4;
+  background: #36C9BD;
 }
 
 /* Reduced motion support */
@@ -49,25 +59,25 @@ body {
   }
 }
 
-/* Leaflet Clean Ocean Theme */
+/* Leaflet Clean Oceanic Editorial Theme */
 .leaflet-container {
-  background-color: #061827 !important;
+  background-color: #071923 !important;
   font-family: inherit;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: #0A2638 !important;
-  color: #F1F5F9 !important;
-  border: 1px solid #244254;
-  border-radius: 10px;
-  box-shadow: 0 12px 30px -5px rgba(0, 0, 0, 0.5);
+  background: #0B222D !important;
+  color: #F4F1E8 !important;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 12px;
+  box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.6);
 }
 
 .leaflet-popup-content {
   margin: 12px 14px;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 /* RTL layout support */

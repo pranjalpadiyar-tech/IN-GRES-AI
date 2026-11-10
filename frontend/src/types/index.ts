@@ -25,6 +25,22 @@ export interface SourceCitation {
   published_date?: string;
 }
 
+export interface TrustedSource {
+  id: string;
+  name: string;
+  organization: string;
+  category: string;
+  credibility_tier: string;
+  domain: string;
+  base_url: string;
+  description: string;
+  topics: string[];
+  published_year?: number;
+  citation_format?: string;
+  is_active: boolean;
+  verification_status?: string;
+}
+
 export interface Message {
   id: string;
   conversation_id: string;

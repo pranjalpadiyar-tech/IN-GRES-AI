@@ -199,11 +199,11 @@ export const ChatComposer: React.FC = () => {
               type="button"
               onClick={handleSend}
               disabled={!input.trim()}
-              className="flex items-center justify-center p-2 rounded-xl bg-ocean-accent text-ink-primary hover:bg-ocean-accent/80 disabled:opacity-35 disabled:hover:bg-ocean-accent transition-all shadow-subtle border border-ocean-aqua/30"
+              className="flex items-center justify-center p-2 rounded-xl bg-ocean-aqua text-ocean-bg hover:bg-ocean-aqua/90 disabled:opacity-35 disabled:hover:bg-ocean-aqua transition-all shadow-subtle border border-ocean-aqua/30"
               title="Send Message (Enter)"
               aria-label="Send message"
             >
-              <Send className="w-4 h-4 text-white" />
+              <Send className="w-4 h-4 text-ocean-bg" />
             </button>
           )}
         </div>

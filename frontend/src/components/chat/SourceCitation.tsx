@@ -51,7 +51,7 @@ export const SourceCitation: React.FC<SourceCitationProps> = ({ citations }) => 
             return (
               <div
                 key={idx}
-                className="p-3.5 rounded-xl bg-ocean-bg/80 border border-ocean-border text-ink-primary shadow-subtle hover:border-ocean-border/80 transition-colors"
+                className="p-3.5 rounded-xl bg-ocean-card/90 border border-ocean-border text-ink-primary shadow-subtle hover:border-ocean-aqua/40 transition-colors"
               >
                 {/* Header row: Title and Link */}
                 <div className="flex items-start justify-between gap-3">

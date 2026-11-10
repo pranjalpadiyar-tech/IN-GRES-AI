@@ -23,6 +23,7 @@ import {
   ExternalLink,
   Info,
   X,
+  Award,
 } from 'lucide-react';
 import { useChat } from '../../context/ChatContext';
 import { useAuth } from '../../context/AuthContext';
@@ -287,6 +288,15 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
           >
             <FolderOpen className="w-4 h-4 text-ink-secondary shrink-0" />
             {!collapsed && <span>{t('nav.documents')}</span>}
+          </button>
+
+          <button
+            onClick={() => navigate('/#sources')}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary transition-colors"
+            title="Authoritative Sources"
+          >
+            <Award className="w-4 h-4 text-ocean-aqua shrink-0" />
+            {!collapsed && <span>Trusted Sources</span>}
           </button>
 
           <button

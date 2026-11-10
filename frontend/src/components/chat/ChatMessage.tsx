@@ -214,8 +214,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
     <div
       className={`rounded-2xl transition-all ${
         isUser
-          ? 'bg-ocean-accent/25 border border-ocean-aqua/30 p-4 sm:p-5 ml-auto max-w-2xl backdrop-blur-md shadow-card'
-          : 'bg-ocean-surface/85 border border-ocean-border shadow-floating p-4 sm:p-6 backdrop-blur-md'
+          ? 'bg-ocean-surface/90 border border-ocean-aqua/30 p-4 sm:p-5 ml-auto max-w-2xl backdrop-blur-md shadow-card'
+          : 'bg-ocean-card/90 border border-ocean-border shadow-floating p-4 sm:p-6 backdrop-blur-md'
       }`}
     >
       {/* Message Header */}
@@ -225,18 +225,18 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
             className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
               isUser
                 ? 'bg-ocean-surface border border-ocean-border text-ocean-aqua'
-                : 'bg-ocean-accent/30 border border-ocean-aqua/40 text-ocean-aqua shadow-aqua'
+                : 'bg-ocean-card border border-ocean-aqua/40 text-ocean-aqua shadow-aqua'
             }`}
           >
             {isUser ? <User className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-xs text-ink-primary">
+              <span className="font-display font-semibold text-xs text-ink-primary">
                 {isUser ? 'You' : 'INGRES Assistant'}
               </span>
               {!isUser && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-ocean-accent/20 text-ocean-aqua border border-ocean-aqua/30">
+                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-ocean-aqua/10 text-ocean-aqua border border-ocean-aqua/20">
                   Official CGWB RAG
                 </span>
               )}
