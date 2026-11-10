@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { MessageSquarePlus, Share2, Menu, ShieldCheck, Activity } from 'lucide-react';
+import { MessageSquarePlus, Share2, Menu, Droplets, ArrowUpRight } from 'lucide-react';
 import { useChat } from '../../context/ChatContext';
 import { useAuth } from '../../context/AuthContext';
 import { LanguageSelector } from '../common/LanguageSelector';
@@ -17,13 +17,13 @@ export const TopNav: React.FC<TopNavProps> = ({ onToggleSidebar }) => {
   const { activeConversation, createNewChat } = useChat();
 
   return (
-    <header className="h-14 border-b border-ocean-border bg-ocean-surface/85 backdrop-blur-md px-4 flex items-center justify-between z-20 shrink-0 select-none shadow-subtle">
+    <header className="h-14 border-b border-white/5 bg-[#080909]/75 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between z-20 shrink-0 select-none">
       {/* Left: Assistant Identity & Mobile Toggle */}
       <div className="flex items-center gap-3 min-w-0">
         {onToggleSidebar && (
           <button
             onClick={onToggleSidebar}
-            className="md:hidden p-1.5 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-ocean-elevated transition-colors"
+            className="md:hidden p-1.5 rounded-lg text-[#9b9b9b] hover:text-[#e0e0d7] hover:bg-white/5 transition-colors"
             title="Toggle Menu"
             aria-label="Toggle Menu"
           >
@@ -31,31 +31,30 @@ export const TopNav: React.FC<TopNavProps> = ({ onToggleSidebar }) => {
           </button>
         )}
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-ocean-accent/20 border border-ocean-aqua/30 text-ocean-aqua flex items-center justify-center shrink-0 shadow-aqua">
-            <ShieldCheck className="w-4.5 h-4.5" />
-          </div>
+          <span className="w-8 h-8 rounded-full bg-[#65d8e8]/15 text-[#65d8e8] flex items-center justify-center shrink-0">
+            <Droplets className="w-4 h-4" />
+          </span>
           <div className="flex flex-col min-w-0">
-            <h1 className="font-bold text-sm text-ink-primary truncate max-w-xs md:max-w-md tracking-tight">
-              {activeConversation ? activeConversation.title : 'IN-GRES AI Virtual Assistant'}
+            <h1 className="font-serif text-sm sm:text-base font-medium text-[#f3f3ec] truncate max-w-xs md:max-w-md">
+              {activeConversation ? activeConversation.title : 'IN-GRES AI'}
             </h1>
-            <span className="text-[10px] text-ink-secondary font-medium tracking-wide truncate hidden sm:block">
-              Central Ground Water Board (CGWB) • Ministry of Jal Shakti
+            <span className="text-[10px] text-[#9b9b9b] truncate hidden sm:block">
+              {activeConversation
+                ? 'Groundwater Hydrogeology & Census Intelligence'
+                : 'Understand the Water Beneath India'}
             </span>
           </div>
         </div>
       </div>
 
       {/* Right: Operational Status & Controls */}
-      <div className="flex items-center gap-2 sm:gap-2.5">
+      <div className="flex items-center gap-2 sm:gap-3">
         {/* Real-time System Online Status */}
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-ocean-bg/70 border border-ocean-border text-ink-secondary text-[11px] font-medium">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-          </span>
-          <span className="text-emerald-400 font-semibold tracking-wide">Ready</span>
-          <span className="text-ocean-border">•</span>
-          <span className="text-ink-secondary">CGWB Verified</span>
+        <div className="hidden sm:inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-medium text-[#9b9b9b] backdrop-blur">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#65d8e8] animate-pulse" />
+          <span className="text-[#e0e0d7] font-medium">Grounded RAG</span>
+          <span className="text-white/20">•</span>
+          <span>CGWB Verified</span>
         </div>
 
         {/* New Conversation Shortcut */}
@@ -64,7 +63,7 @@ export const TopNav: React.FC<TopNavProps> = ({ onToggleSidebar }) => {
             createNewChat();
             navigate('/chat');
           }}
-          className="p-2 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-ocean-elevated border border-transparent hover:border-ocean-border transition-colors"
+          className="p-2 rounded-full bg-white/[0.03] border border-white/10 text-[#9b9b9b] hover:text-[#e0e0d7] hover:bg-white/10 transition-colors"
           title="New Conversation"
           aria-label="New Conversation"
         >
@@ -77,21 +76,21 @@ export const TopNav: React.FC<TopNavProps> = ({ onToggleSidebar }) => {
             navigator.clipboard.writeText(window.location.href);
             alert('Conversation link copied to clipboard!');
           }}
-          className="hidden md:flex p-2 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-ocean-elevated border border-transparent hover:border-ocean-border transition-colors"
+          className="hidden md:flex p-2 rounded-full bg-white/[0.03] border border-white/10 text-[#9b9b9b] hover:text-[#e0e0d7] hover:bg-white/10 transition-colors"
           title="Share Conversation"
           aria-label="Share Conversation"
         >
           <Share2 className="w-4 h-4" />
         </button>
 
-        {/* Multilingual Selector (22 Indian Languages + English) */}
+        {/* Multilingual Selector */}
         <LanguageSelector compact />
 
         {/* User Account / Sign In */}
         {user ? (
           <button
             onClick={() => navigate('/settings')}
-            className="w-8 h-8 rounded-full bg-ocean-accent text-ink-primary border border-ocean-aqua/40 flex items-center justify-center text-xs font-bold hover:brightness-110 transition-all shadow-subtle"
+            className="w-8 h-8 rounded-full bg-[#e0e0d7] text-[#080909] flex items-center justify-center text-xs font-bold hover:brightness-110 transition-all"
             title="Account Settings"
             aria-label="Account Settings"
           >
@@ -100,12 +99,14 @@ export const TopNav: React.FC<TopNavProps> = ({ onToggleSidebar }) => {
         ) : (
           <button
             onClick={() => navigate('/login')}
-            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-ocean-accent text-ink-primary hover:bg-ocean-accent/80 border border-ocean-aqua/30 transition-all shadow-subtle"
+            className="rounded-full bg-[#e0e0d7] px-4 py-1.5 text-xs font-semibold text-[#080909] hover:bg-white transition-colors"
           >
-            Sign In
+            Sign in
           </button>
         )}
       </div>
     </header>
   );
 };
+
+export default TopNav;

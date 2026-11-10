@@ -34,22 +34,22 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ compact = fa
     <div className={`relative inline-block text-left ${className}`}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-ocean-border bg-ocean-surface/90 hover:bg-ocean-elevated text-ink-primary transition-all text-xs font-semibold"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[#e0e0d7] transition-all text-xs font-medium shadow-sm"
         title="Select Language (22 Official Indian Languages + English)"
         aria-expanded={isOpen}
       >
-        <Globe className="w-3.5 h-3.5 text-ocean-aqua" />
+        <Globe className="w-3.5 h-3.5 text-[#65d8e8]" />
         <span>{currentLang.nativeName}</span>
-        {!compact && <span className="text-ink-secondary hidden sm:inline">({currentLang.name})</span>}
+        {!compact && <span className="text-[#9b9b9b] hidden sm:inline">({currentLang.name})</span>}
       </button>
 
       {isOpen && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-          <div className="absolute right-0 bottom-full mb-2 sm:bottom-auto sm:top-full sm:mt-2 w-72 max-h-80 overflow-y-auto rounded-xl border border-ocean-border bg-ocean-surface shadow-floating p-1 z-50 animate-fade-in scrollbar-thin">
-            <div className="px-3 py-2 border-b border-ocean-border bg-ocean-bg/60">
-              <p className="text-xs font-bold text-ocean-aqua">22 Official Indian Languages</p>
-              <p className="text-[10px] text-ink-secondary">Constitution Eighth Schedule + English</p>
+          <div className="absolute right-0 bottom-full mb-2 sm:bottom-auto sm:top-full sm:mt-2 w-72 max-h-80 overflow-y-auto rounded-2xl border border-white/10 bg-[#111312]/95 backdrop-blur-xl shadow-2xl p-1.5 z-50 animate-fade-in scrollbar-thin">
+            <div className="px-3 py-2 border-b border-white/10 bg-white/[0.02] rounded-t-xl">
+              <p className="text-xs font-serif font-bold text-[#65d8e8]">22 Official Indian Languages</p>
+              <p className="text-[10px] text-[#9b9b9b]">Constitution Eighth Schedule + English</p>
             </div>
             <div className="py-1">
               {INDIAN_LANGUAGES.map((lang) => {
@@ -58,26 +58,26 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ compact = fa
                   <button
                     key={lang.code}
                     onClick={() => handleSelectLanguage(lang)}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-left text-xs transition-colors ${
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs transition-all ${
                       isSelected
-                        ? 'bg-ocean-accent/25 text-ocean-aqua font-bold border-l-2 border-ocean-aqua'
-                        : 'text-ink-primary hover:bg-ocean-elevated'
+                        ? 'bg-white/[0.08] text-[#65d8e8] font-bold border-l-2 border-[#65d8e8]'
+                        : 'text-[#e0e0d7] hover:bg-white/[0.04]'
                     }`}
                   >
                     <div className="flex flex-col">
-                      <span className="font-semibold text-xs text-ink-primary">{lang.nativeName}</span>
-                      <span className="text-[10px] text-ink-secondary">
+                      <span className="font-semibold text-xs text-[#f3f3ec]">{lang.nativeName}</span>
+                      <span className="text-[10px] text-[#9b9b9b]">
                         {lang.name} • {lang.script} {lang.rtl ? '(RTL)' : ''}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       {lang.speechInputSupported && (
-                        <span title="Voice Input Supported"><Mic className="w-3 h-3 text-ink-muted" /></span>
+                        <span title="Voice Input Supported"><Mic className="w-3 h-3 text-[#616162]" /></span>
                       )}
                       {lang.speechOutputSupported && (
-                        <span title="Voice Output Supported"><Volume2 className="w-3 h-3 text-ink-muted" /></span>
+                        <span title="Voice Output Supported"><Volume2 className="w-3 h-3 text-[#616162]" /></span>
                       )}
-                      {isSelected && <Check className="w-3.5 h-3.5 text-ocean-aqua ml-1" />}
+                      {isSelected && <Check className="w-3.5 h-3.5 text-[#65d8e8] ml-1" />}
                     </div>
                   </button>
                 );

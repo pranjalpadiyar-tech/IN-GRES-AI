@@ -17,13 +17,12 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  ShieldCheck,
   MoreVertical,
   HelpCircle,
   ExternalLink,
-  Info,
   X,
   Award,
+  Droplets,
 } from 'lucide-react';
 import { useChat } from '../../context/ChatContext';
 import { useAuth } from '../../context/AuthContext';
@@ -117,25 +116,25 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
   return (
     <>
       <aside
-        className={`relative flex flex-col h-screen bg-ocean-surface border-r border-ocean-border transition-all duration-300 z-30 select-none shadow-floating ${
+        className={`relative flex flex-col h-screen bg-[#080909]/95 backdrop-blur-xl border-r border-white/5 transition-all duration-300 z-30 select-none shadow-2xl ${
           collapsed ? 'w-16' : 'w-72'
         }`}
       >
         {/* Header Branding */}
-        <div className="flex items-center justify-between p-3.5 border-b border-ocean-border">
+        <div className="flex items-center justify-between p-3.5 border-b border-white/5">
           <div
             onClick={() => navigate('/')}
             className="flex items-center gap-2.5 cursor-pointer overflow-hidden group"
           >
-            <div className="w-8 h-8 rounded-lg bg-ocean-accent/25 border border-ocean-aqua/40 text-ocean-aqua flex items-center justify-center shrink-0 shadow-aqua">
-              <ShieldCheck className="w-5 h-5" />
+            <div className="w-8 h-8 rounded-full bg-[#65d8e8]/15 border border-[#65d8e8]/30 text-[#65d8e8] flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(101,216,232,0.2)]">
+              <Droplets className="w-4 h-4" />
             </div>
             {!collapsed && (
               <div className="flex flex-col min-w-0">
-                <span className="font-bold text-sm text-ink-primary tracking-tight truncate">
-                  INGRES Assistant
+                <span className="font-serif font-bold text-sm text-[#f3f3ec] tracking-tight truncate">
+                  IN-GRES AI
                 </span>
-                <span className="text-[10px] text-ink-secondary font-medium tracking-wide truncate">
+                <span className="text-[10px] text-[#9b9b9b] font-medium tracking-wide truncate">
                   Ministry of Jal Shakti • CGWB
                 </span>
               </div>
@@ -144,7 +143,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
 
           <button
             onClick={onToggleCollapse}
-            className="p-1.5 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-ocean-elevated transition-colors"
+            className="p-1.5 rounded-lg text-[#9b9b9b] hover:text-[#f3f3ec] hover:bg-white/5 transition-colors"
             title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
             aria-label={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
           >
@@ -159,12 +158,12 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
               createNewChat();
               if (location.pathname !== '/chat') navigate('/chat');
             }}
-            className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-ocean-accent hover:bg-ocean-accent/80 text-ink-primary border border-ocean-aqua/30 transition-all text-xs font-semibold shadow-subtle ${
+            className={`w-full flex items-center justify-center gap-2 py-2 px-3.5 rounded-full bg-[#e0e0d7] hover:bg-white text-[#080909] transition-all text-xs font-semibold shadow-[0_0_15px_rgba(224,224,215,0.15)] ${
               collapsed ? 'p-2' : ''
             }`}
             title="New Conversation"
           >
-            <MessageSquarePlus className="w-4 h-4 shrink-0 text-ocean-aqua" />
+            <MessageSquarePlus className="w-4 h-4 shrink-0 text-[#080909]" />
             {!collapsed && <span>{t('nav.new_chat')}</span>}
           </button>
         </div>
@@ -173,13 +172,13 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
         {!collapsed && (
           <div className="px-3 pb-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-[#616162] absolute left-3 top-2.5" />
               <input
                 type="text"
                 placeholder={t('nav.search_chats')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-ocean-bg/80 border border-ocean-border text-ink-primary placeholder:text-ink-muted focus:outline-none focus:border-ocean-aqua focus:bg-ocean-bg transition-all"
+                className="w-full pl-8 pr-3 py-1.5 rounded-full text-xs bg-white/[0.03] border border-white/10 text-[#e0e0d7] placeholder:text-[#616162] focus:outline-none focus:border-[#65d8e8]/50 focus:bg-white/[0.05] transition-all"
               />
             </div>
           </div>
@@ -192,56 +191,66 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
               {/* Pinned */}
               {groupedConversations.pinned.length > 0 && (
                 <div>
-                  <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-bold text-ocean-aqua uppercase tracking-wider">
-                    <Pin className="w-3 h-3 text-ocean-aqua" />
+                  <div className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-bold text-[#65d8e8] uppercase tracking-wider">
+                    <Pin className="w-3 h-3 text-[#65d8e8]" />
                     <span>Pinned</span>
                   </div>
-                  {groupedConversations.pinned.map((c) => renderConversationItem(c))}
+                  <div className="space-y-0.5">
+                    {groupedConversations.pinned.map((c) => renderConversationItem(c))}
+                  </div>
                 </div>
               )}
 
               {/* Today */}
               {groupedConversations.today.length > 0 && (
                 <div>
-                  <div className="px-2 py-1 text-[10px] font-bold text-ink-muted uppercase tracking-wider">
+                  <div className="px-2 py-1 text-[10px] font-bold text-[#616162] uppercase tracking-wider">
                     Today
                   </div>
-                  {groupedConversations.today.map((c) => renderConversationItem(c))}
+                  <div className="space-y-0.5">
+                    {groupedConversations.today.map((c) => renderConversationItem(c))}
+                  </div>
                 </div>
               )}
 
               {/* Yesterday */}
               {groupedConversations.yesterday.length > 0 && (
                 <div>
-                  <div className="px-2 py-1 text-[10px] font-bold text-ink-muted uppercase tracking-wider">
+                  <div className="px-2 py-1 text-[10px] font-bold text-[#616162] uppercase tracking-wider">
                     Yesterday
                   </div>
-                  {groupedConversations.yesterday.map((c) => renderConversationItem(c))}
+                  <div className="space-y-0.5">
+                    {groupedConversations.yesterday.map((c) => renderConversationItem(c))}
+                  </div>
                 </div>
               )}
 
               {/* Previous 7 Days */}
               {groupedConversations.sevenDays.length > 0 && (
                 <div>
-                  <div className="px-2 py-1 text-[10px] font-bold text-ink-muted uppercase tracking-wider">
+                  <div className="px-2 py-1 text-[10px] font-bold text-[#616162] uppercase tracking-wider">
                     Previous 7 Days
                   </div>
-                  {groupedConversations.sevenDays.map((c) => renderConversationItem(c))}
+                  <div className="space-y-0.5">
+                    {groupedConversations.sevenDays.map((c) => renderConversationItem(c))}
+                  </div>
                 </div>
               )}
 
               {/* Older */}
               {groupedConversations.older.length > 0 && (
                 <div>
-                  <div className="px-2 py-1 text-[10px] font-bold text-ink-muted uppercase tracking-wider">
+                  <div className="px-2 py-1 text-[10px] font-bold text-[#616162] uppercase tracking-wider">
                     Older
                   </div>
-                  {groupedConversations.older.map((c) => renderConversationItem(c))}
+                  <div className="space-y-0.5">
+                    {groupedConversations.older.map((c) => renderConversationItem(c))}
+                  </div>
                 </div>
               )}
 
               {conversations.length === 0 && (
-                <div className="text-center py-8 text-ink-muted text-xs">
+                <div className="text-center py-8 text-[#616162] text-xs">
                   {t('chat.empty_state')}
                 </div>
               )}
@@ -250,75 +259,75 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
         </div>
 
         {/* Secondary Navigation Section */}
-        <div className="p-2 border-t border-ocean-border space-y-0.5 bg-ocean-bg/40">
+        <div className="p-2 border-t border-white/5 space-y-0.5 bg-[#080909]/60">
           <button
             onClick={() => navigate('/analytics')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
               location.pathname === '/analytics'
-                ? 'bg-ocean-accent/20 text-ocean-aqua font-semibold border-l-2 border-ocean-aqua'
-                : 'text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary'
+                ? 'bg-white/[0.08] text-[#65d8e8] font-semibold border-l-2 border-[#65d8e8]'
+                : 'text-[#9b9b9b] hover:bg-white/[0.04] hover:text-[#e0e0d7]'
             }`}
             title="Groundwater Analytics"
           >
-            <BarChart3 className="w-4 h-4 text-ocean-aqua shrink-0" />
+            <BarChart3 className="w-4 h-4 text-[#65d8e8] shrink-0" />
             {!collapsed && <span>{t('nav.analytics')}</span>}
           </button>
 
           <button
             onClick={() => navigate('/map')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
               location.pathname === '/map'
-                ? 'bg-ocean-accent/20 text-ocean-aqua font-semibold border-l-2 border-ocean-aqua'
-                : 'text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary'
+                ? 'bg-white/[0.08] text-[#65d8e8] font-semibold border-l-2 border-[#65d8e8]'
+                : 'text-[#9b9b9b] hover:bg-white/[0.04] hover:text-[#e0e0d7]'
             }`}
             title="Interactive GIS Map"
           >
-            <MapPin className="w-4 h-4 text-ocean-aqua shrink-0" />
+            <MapPin className="w-4 h-4 text-[#65d8e8] shrink-0" />
             {!collapsed && <span>{t('nav.gis_map')}</span>}
           </button>
 
           <button
             onClick={() => navigate('/documents')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
               location.pathname === '/documents'
-                ? 'bg-ocean-accent/20 text-ocean-aqua font-semibold border-l-2 border-ocean-aqua'
-                : 'text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary'
+                ? 'bg-white/[0.08] text-[#65d8e8] font-semibold border-l-2 border-[#65d8e8]'
+                : 'text-[#9b9b9b] hover:bg-white/[0.04] hover:text-[#e0e0d7]'
             }`}
             title="Document Library"
           >
-            <FolderOpen className="w-4 h-4 text-ink-secondary shrink-0" />
+            <FolderOpen className="w-4 h-4 text-[#9b9b9b] shrink-0" />
             {!collapsed && <span>{t('nav.documents')}</span>}
           </button>
 
           <button
             onClick={() => navigate('/#sources')}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary transition-colors"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#9b9b9b] hover:bg-white/[0.04] hover:text-[#e0e0d7] transition-all"
             title="Authoritative Sources"
           >
-            <Award className="w-4 h-4 text-ocean-aqua shrink-0" />
+            <Award className="w-4 h-4 text-[#65d8e8] shrink-0" />
             {!collapsed && <span>Trusted Sources</span>}
           </button>
 
           <button
             onClick={() => navigate('/summarizer')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
               location.pathname === '/summarizer'
-                ? 'bg-ocean-accent/20 text-ocean-aqua font-semibold border-l-2 border-ocean-aqua'
-                : 'text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary'
+                ? 'bg-white/[0.08] text-[#65d8e8] font-semibold border-l-2 border-[#65d8e8]'
+                : 'text-[#9b9b9b] hover:bg-white/[0.04] hover:text-[#e0e0d7]'
             }`}
             title="PDF Summarizer"
           >
-            <FileText className="w-4 h-4 text-ink-secondary shrink-0" />
+            <FileText className="w-4 h-4 text-[#9b9b9b] shrink-0" />
             {!collapsed && <span>{t('nav.summarizer')}</span>}
           </button>
 
           {isAdmin && (
             <button
               onClick={() => navigate('/admin')}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                 location.pathname.startsWith('/admin')
-                  ? 'bg-amber-500/20 text-amber-300 font-semibold border-l-2 border-amber-400'
-                  : 'text-amber-400 hover:bg-ocean-elevated'
+                  ? 'bg-amber-400/10 text-amber-300 font-semibold border-l-2 border-amber-400'
+                  : 'text-amber-400/80 hover:bg-white/[0.04] hover:text-amber-300'
               }`}
               title="Admin Console"
             >
@@ -329,41 +338,41 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
 
           <button
             onClick={() => navigate('/settings')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
               location.pathname === '/settings'
-                ? 'bg-ocean-accent/20 text-ocean-aqua font-semibold border-l-2 border-ocean-aqua'
-                : 'text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary'
+                ? 'bg-white/[0.08] text-[#65d8e8] font-semibold border-l-2 border-[#65d8e8]'
+                : 'text-[#9b9b9b] hover:bg-white/[0.04] hover:text-[#e0e0d7]'
             }`}
             title="Settings"
           >
-            <Settings className="w-4 h-4 text-ink-secondary shrink-0" />
+            <Settings className="w-4 h-4 text-[#9b9b9b] shrink-0" />
             {!collapsed && <span>{t('nav.settings')}</span>}
           </button>
 
           {/* Help & Support Button */}
           <button
             onClick={() => setHelpOpen(true)}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-ink-secondary hover:bg-ocean-elevated hover:text-ink-primary transition-colors"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#9b9b9b] hover:bg-white/[0.04] hover:text-[#e0e0d7] transition-all"
             title="Help & Support"
           >
-            <HelpCircle className="w-4 h-4 text-ocean-aqua shrink-0" />
+            <HelpCircle className="w-4 h-4 text-[#65d8e8] shrink-0" />
             {!collapsed && <span>Help & Support</span>}
           </button>
         </div>
 
         {/* User Profile Footer */}
-        <div className="p-3 border-t border-ocean-border bg-ocean-surface">
+        <div className="p-3 border-t border-white/5 bg-[#080909]">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-ocean-accent border border-ocean-aqua/30 text-ink-primary flex items-center justify-center font-bold text-xs shrink-0 shadow-subtle">
+              <div className="w-8 h-8 rounded-full bg-white/10 border border-white/15 text-[#f3f3ec] flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
                 {user ? user.name.charAt(0).toUpperCase() : 'G'}
               </div>
               {!collapsed && (
                 <div className="flex flex-col min-w-0">
-                  <span className="font-semibold text-xs text-ink-primary truncate">
+                  <span className="font-semibold text-xs text-[#f3f3ec] truncate">
                     {user ? user.name : 'Guest User'}
                   </span>
-                  <span className="text-[10px] text-ink-secondary truncate">
+                  <span className="text-[10px] text-[#9b9b9b] truncate">
                     {user ? user.email : 'Public Session'}
                   </span>
                 </div>
@@ -376,7 +385,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                 {user ? (
                   <button
                     onClick={logout}
-                    className="p-1.5 rounded-lg text-ink-secondary hover:text-status-error hover:bg-ocean-elevated transition-colors"
+                    className="p-1.5 rounded-lg text-[#9b9b9b] hover:text-red-400 hover:bg-white/5 transition-colors"
                     title={t('nav.logout')}
                     aria-label="Logout"
                   >
@@ -385,7 +394,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                 ) : (
                   <button
                     onClick={() => navigate('/login')}
-                    className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-ocean-accent text-ink-primary hover:bg-ocean-accent/80 border border-ocean-aqua/30 transition-colors"
+                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-[#f3f3ec] hover:bg-white/20 border border-white/15 transition-colors"
                   >
                     {t('nav.login')}
                   </button>
@@ -398,22 +407,22 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
 
       {/* Delete Confirmation Modal */}
       {deletingId && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-ocean-surface border border-ocean-border rounded-2xl max-w-sm w-full p-6 shadow-floating animate-fade-in">
-            <h3 className="font-bold text-base text-ink-primary">Delete Conversation</h3>
-            <p className="text-xs text-ink-secondary mt-2 leading-relaxed">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-[#111312] border border-white/10 rounded-2xl max-w-sm w-full p-6 shadow-2xl animate-fade-in">
+            <h3 className="font-serif font-bold text-base text-[#f3f3ec]">Delete Conversation</h3>
+            <p className="text-xs text-[#9b9b9b] mt-2 leading-relaxed">
               Are you sure you want to delete this conversation and all associated hydrogeological inquiries? This action cannot be undone.
             </p>
             <div className="flex items-center justify-end gap-2.5 mt-6">
               <button
                 onClick={() => setDeletingId(null)}
-                className="px-3 py-1.5 text-xs text-ink-secondary hover:text-ink-primary rounded-lg transition-colors border border-ocean-border hover:bg-ocean-elevated"
+                className="px-3.5 py-1.5 text-xs text-[#9b9b9b] hover:text-[#e0e0d7] rounded-full transition-colors border border-white/10 hover:bg-white/5"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmDelete}
-                className="px-3.5 py-1.5 text-xs font-semibold bg-status-error text-white hover:bg-red-700 rounded-lg transition-colors shadow-subtle"
+                className="px-4 py-1.5 text-xs font-semibold bg-red-600/80 hover:bg-red-600 text-white rounded-full transition-colors shadow-sm"
               >
                 Delete
               </button>
@@ -424,51 +433,51 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
 
       {/* Help & Support Modal */}
       {helpOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-ocean-surface border border-ocean-border rounded-2xl max-w-lg w-full p-6 shadow-floating animate-fade-in">
-            <div className="flex items-center justify-between pb-3 border-b border-ocean-border">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-ocean-accent/20 border border-ocean-aqua/30 text-ocean-aqua flex items-center justify-center">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-[#111312] border border-white/10 rounded-2xl max-w-lg w-full p-6 shadow-2xl animate-fade-in">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-[#65d8e8]/15 border border-[#65d8e8]/30 text-[#65d8e8] flex items-center justify-center">
                   <HelpCircle className="w-4 h-4" />
                 </div>
-                <h3 className="font-bold text-sm text-ink-primary">INGRES Virtual Assistant Help & Support</h3>
+                <h3 className="font-serif font-bold text-sm text-[#f3f3ec]">INGRES Virtual Assistant Help & Support</h3>
               </div>
               <button
                 onClick={() => setHelpOpen(false)}
-                className="p-1 rounded-lg text-ink-muted hover:text-ink-primary hover:bg-ocean-elevated transition-colors"
+                className="p-1 rounded-lg text-[#9b9b9b] hover:text-[#f3f3ec] hover:bg-white/5 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="mt-4 space-y-4 text-xs text-ink-secondary leading-relaxed">
+            <div className="mt-4 space-y-4 text-xs text-[#9b9b9b] leading-relaxed">
               <div>
-                <h4 className="font-semibold text-ink-primary mb-1">About IN-GRES AI</h4>
+                <h4 className="font-serif font-semibold text-[#f3f3ec] mb-1">About IN-GRES AI</h4>
                 <p>
                   IN-GRES AI is an intelligent virtual assistant developed for the Central Ground Water Board (CGWB), Ministry of Jal Shakti. It uses retrieval-augmented generation (RAG) grounded in national groundwater assessments (2014–2024).
                 </p>
               </div>
 
               <div>
-                <h4 className="font-semibold text-ink-primary mb-1">Supported Query Types</h4>
-                <ul className="list-disc list-inside space-y-1 text-ink-secondary">
-                  <li><strong className="text-ink-primary">State & District Status:</strong> "What is the groundwater status of Indore, MP?"</li>
-                  <li><strong className="text-ink-primary">Resource Metrics:</strong> Annual extractable resource, annual draft, stage of extraction.</li>
-                  <li><strong className="text-ink-primary">Multilingual Assistance:</strong> Supports 22 official Indian languages including Hindi, Tamil, Telugu, and Bengali.</li>
-                  <li><strong className="text-ink-primary">Report Summarization:</strong> Upload PDF hydrogeological reports via the chat composer.</li>
+                <h4 className="font-serif font-semibold text-[#f3f3ec] mb-1">Supported Query Types</h4>
+                <ul className="list-disc list-inside space-y-1 text-[#9b9b9b]">
+                  <li><strong className="text-[#e0e0d7]">State & District Status:</strong> "What is the groundwater status of Indore, MP?"</li>
+                  <li><strong className="text-[#e0e0d7]">Resource Metrics:</strong> Annual extractable resource, annual draft, stage of extraction.</li>
+                  <li><strong className="text-[#e0e0d7]">Multilingual Assistance:</strong> Supports 22 official Indian languages including Hindi, Tamil, Telugu, and Bengali.</li>
+                  <li><strong className="text-[#e0e0d7]">Report Summarization:</strong> Upload PDF hydrogeological reports via the chat composer.</li>
                 </ul>
               </div>
 
-              <div className="p-3 rounded-xl bg-ocean-bg/70 border border-ocean-border flex items-center justify-between">
+              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 flex items-center justify-between">
                 <div>
-                  <span className="font-medium text-ink-primary block">Official CGWB Portal</span>
-                  <span className="text-[11px] text-ink-muted">National water data access and telemetry</span>
+                  <span className="font-medium text-[#e0e0d7] block">Official CGWB Portal</span>
+                  <span className="text-[11px] text-[#616162]">National water data access and telemetry</span>
                 </div>
                 <a
                   href="https://cgwb.gov.in"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-ocean-accent/30 text-ocean-aqua hover:bg-ocean-accent/50 text-[11px] font-semibold transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#65d8e8]/15 border border-[#65d8e8]/30 text-[#65d8e8] hover:bg-[#65d8e8]/25 text-[11px] font-semibold transition-colors"
                 >
                   <span>cgwb.gov.in</span>
                   <ExternalLink className="w-3 h-3" />
@@ -479,7 +488,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
             <div className="mt-6 flex justify-end">
               <button
                 onClick={() => setHelpOpen(false)}
-                className="px-4 py-1.5 text-xs font-semibold bg-ocean-accent text-ink-primary hover:bg-ocean-accent/80 rounded-lg transition-colors border border-ocean-aqua/30"
+                className="px-4 py-1.5 text-xs font-semibold bg-[#e0e0d7] hover:bg-white text-[#080909] rounded-full transition-colors"
               >
                 Close
               </button>
@@ -503,14 +512,14 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
             if (location.pathname !== '/chat') navigate('/chat');
           }
         }}
-        className={`group relative flex items-center justify-between px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${
+        className={`group relative flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer transition-all ${
           isActive
-            ? 'bg-ocean-elevated text-ink-primary font-semibold border-l-2 border-ocean-aqua'
-            : 'text-ink-secondary hover:bg-ocean-elevated/70 hover:text-ink-primary'
+            ? 'bg-white/[0.08] text-[#65d8e8] font-medium border-l-2 border-[#65d8e8]'
+            : 'text-[#9b9b9b] hover:bg-white/[0.04] hover:text-[#e0e0d7]'
         }`}
       >
         <div className="flex items-center gap-2 overflow-hidden flex-1 mr-1">
-          {c.pinned && <Pin className="w-3 h-3 text-ocean-aqua shrink-0" />}
+          {c.pinned && <Pin className="w-3 h-3 text-[#65d8e8] shrink-0" />}
           {isEditing ? (
             <input
               type="text"
@@ -522,7 +531,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                 if (e.key === 'Enter') handleSaveRename(c.id);
                 if (e.key === 'Escape') setEditingId(null);
               }}
-              className="w-full bg-ocean-bg border border-ocean-aqua rounded px-1.5 py-0.5 text-xs text-ink-primary focus:outline-none"
+              className="w-full bg-[#111312] border border-[#65d8e8] rounded px-1.5 py-0.5 text-xs text-[#f3f3ec] focus:outline-none"
               onClick={(e) => e.stopPropagation()}
             />
           ) : (
@@ -538,7 +547,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                 e.stopPropagation();
                 setMenuOpenId(menuOpenId === c.id ? null : c.id);
               }}
-              className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-ocean-surface text-ink-muted hover:text-ink-primary transition-opacity"
+              className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-white/10 text-[#9b9b9b] hover:text-[#f3f3ec] transition-opacity"
               title="Options"
               aria-label="Conversation options"
             >
@@ -555,7 +564,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                   }}
                 />
                 <div
-                  className="absolute right-0 top-full mt-1 w-32 rounded-lg border border-ocean-border bg-ocean-surface p-1 z-50 shadow-floating"
+                  className="absolute right-0 top-full mt-1 w-32 rounded-xl border border-white/10 bg-[#111312] p-1.5 z-50 shadow-2xl backdrop-blur-xl"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <button
@@ -563,14 +572,14 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                       togglePinConversation(c.id);
                       setMenuOpenId(null);
                     }}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left hover:bg-ocean-elevated text-ink-primary text-xs"
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-white/5 text-[#e0e0d7] text-xs transition-colors"
                   >
-                    {c.pinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
+                    {c.pinned ? <PinOff className="w-3.5 h-3.5 text-[#65d8e8]" /> : <Pin className="w-3.5 h-3.5 text-[#65d8e8]" />}
                     <span>{c.pinned ? 'Unpin' : 'Pin'}</span>
                   </button>
                   <button
                     onClick={() => handleStartRename(c)}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left hover:bg-ocean-elevated text-ink-primary text-xs"
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-white/5 text-[#e0e0d7] text-xs transition-colors"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                     <span>Rename</span>
@@ -580,7 +589,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ collapsed, onToggleColla
                       setDeletingId(c.id);
                       setMenuOpenId(null);
                     }}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left hover:bg-red-950/40 text-status-error text-xs"
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-red-500/10 text-red-400 text-xs transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete</span>

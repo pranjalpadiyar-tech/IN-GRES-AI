@@ -4,7 +4,7 @@ import { ChatMessage } from './ChatMessage';
 import { ChatComposer } from './ChatComposer';
 import { SuggestedPrompts } from './SuggestedPrompts';
 import { TopNav } from '../layout/TopNav';
-import { OceanBackground } from '../common/OceanBackground';
+import { FluidBackground } from '../fluid/FluidBackground';
 
 interface ChatWorkspaceProps {
   onToggleSidebar?: () => void;
@@ -19,11 +19,14 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onToggleSidebar })
   }, [messages, generating]);
 
   return (
-    <div className="relative flex-1 flex flex-col h-screen overflow-hidden bg-ocean-bg">
-      {/* Realistic Animated Ocean Environment */}
-      <OceanBackground />
+    <div className="relative flex-1 flex flex-col h-screen overflow-hidden bg-[#080909] text-[#e0e0d7]">
+      {/* Interactive WebGL2 Fluid Simulation Shader */}
+      <FluidBackground intensity={0.75} />
 
-      {/* Enterprise Top Navigation */}
+      {/* Noise Texture Overlay */}
+      <div className="grain-overlay" />
+
+      {/* Top Navigation */}
       <TopNav onToggleSidebar={onToggleSidebar} />
 
       {/* Main Conversation Stream */}
@@ -31,7 +34,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onToggleSidebar })
         {messages.length === 0 ? (
           <SuggestedPrompts />
         ) : (
-          <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 py-6 space-y-5">
+          <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 py-6 space-y-6">
             {messages.map((m, idx) => (
               <ChatMessage
                 key={m.id || idx}
@@ -44,10 +47,14 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onToggleSidebar })
         )}
       </main>
 
-      {/* Message Composer Container */}
-      <footer className="shrink-0 bg-ocean-surface/90 border-t border-ocean-border backdrop-blur-md relative z-10">
-        <ChatComposer />
+      {/* Message Composer Footer */}
+      <footer className="shrink-0 bg-[#080909]/80 border-t border-white/5 backdrop-blur-md relative z-10 px-4 py-3">
+        <div className="max-w-4xl mx-auto w-full">
+          <ChatComposer />
+        </div>
       </footer>
     </div>
   );
 };
+
+export default ChatWorkspace;
