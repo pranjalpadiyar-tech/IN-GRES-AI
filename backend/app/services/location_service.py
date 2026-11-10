@@ -1,0 +1,752 @@
+import re
+from typing import Optional, Dict, Any, List, Tuple
+from enum import Enum
+from pydantic import BaseModel
+from app.services.groundwater_service import (
+    STATE_METRICS,
+    NATIONAL_SUMMARY,
+    SEED_STATIONS,
+)
+from app.models.groundwater import StateGroundwaterMetric, GroundwaterSummaryResponse
+
+class LocationLevel(str, Enum):
+    AREA = "area"
+    CITY = "city"
+    DISTRICT = "district"
+    STATE = "state"
+    NATIONAL = "national"
+    UNKNOWN = "unknown"
+
+class LocationEntity(BaseModel):
+    level: LocationLevel
+    country: str = "India"
+    state: Optional[str] = None
+    district: Optional[str] = None
+    city: Optional[str] = None
+    area: Optional[str] = None
+    raw_matched: str = ""
+    disambiguation_note: Optional[str] = None
+
+class LocationMetrics(BaseModel):
+    entity: LocationEntity
+    has_data: bool
+    station_count: int = 0
+    avg_pre_monsoon: Optional[float] = None
+    avg_post_monsoon: Optional[float] = None
+    avg_fluctuation: Optional[float] = None
+    avg_stage_of_extraction: Optional[float] = None
+    category_distribution: Dict[str, int] = {}
+    dominant_category: Optional[str] = None
+    stations: List[Dict[str, Any]] = []
+    state_metric: Optional[Dict[str, Any]] = None
+    national_metric: Optional[Dict[str, Any]] = None
+    provenance: str = "Central Ground Water Board (CGWB) & IN-GRES National Assessment 2024"
+    parent_fallback_used: bool = False
+    parent_fallback_message: Optional[str] = None
+
+# Master States & Union Territories Dictionary (English, Hindi, aliases)
+INDIAN_STATES_MAP: Dict[str, str] = {
+    # 28 States
+    "andhra pradesh": "Andhra Pradesh", "andhra": "Andhra Pradesh", "a.p.": "Andhra Pradesh", "आंध्र प्रदेश": "Andhra Pradesh",
+    "arunachal pradesh": "Arunachal Pradesh", "arunachal": "Arunachal Pradesh", "अरुणाचल प्रदेश": "Arunachal Pradesh",
+    "assam": "Assam", "असम": "Assam", "आसाम": "Assam",
+    "bihar": "Bihar", "बिहार": "Bihar",
+    "chhattisgarh": "Chhattisgarh", "c.g.": "Chhattisgarh", "छत्तीसगढ़": "Chhattisgarh",
+    "goa": "Goa", "गोवा": "Goa",
+    "gujarat": "Gujarat", "गुजरात": "Gujarat",
+    "haryana": "Haryana", "हरियाणा": "Haryana",
+    "himachal pradesh": "Himachal Pradesh", "himachal": "Himachal Pradesh", "h.p.": "Himachal Pradesh", "हिमाचल प्रदेश": "Himachal Pradesh",
+    "jharkhand": "Jharkhand", "झारखंड": "Jharkhand",
+    "karnataka": "Karnataka", "कर्नाटक": "Karnataka",
+    "kerala": "Kerala", "केरल": "Kerala",
+    "madhya pradesh": "Madhya Pradesh", "m.p.": "Madhya Pradesh", "मध्य प्रदेश": "Madhya Pradesh", "मध्यप्रदेश": "Madhya Pradesh",
+    "maharashtra": "Maharashtra", "महाराष्ट्र": "Maharashtra",
+    "manipur": "Manipur", "मणिपुर": "Manipur",
+    "meghalaya": "Meghalaya", "मेघालय": "Meghalaya",
+    "mizoram": "Mizoram", "मिजोरम": "Mizoram",
+    "nagaland": "Nagaland", "नागालैंड": "Nagaland",
+    "odisha": "Odisha", "orissa": "Odisha", "ओडिशा": "Odisha", "उड़ीसा": "Odisha",
+    "punjab": "Punjab", "पंजाब": "Punjab",
+    "rajasthan": "Rajasthan", "राजस्थान": "Rajasthan",
+    "sikkim": "Sikkim", "सिक्किम": "Sikkim",
+    "tamil nadu": "Tamil Nadu", "तमिलनाडु": "Tamil Nadu", "तमिल नाडु": "Tamil Nadu",
+    "telangana": "Telangana", "तेलंगाना": "Telangana",
+    "tripura": "Tripura", "त्रिपुरा": "Tripura",
+    "uttar pradesh": "Uttar Pradesh", "u.p.": "Uttar Pradesh", "उत्तर प्रदेश": "Uttar Pradesh",
+    "uttarakhand": "Uttarakhand", "uttaranchal": "Uttarakhand", "उत्तराखंड": "Uttarakhand",
+    "west bengal": "West Bengal", "bengal": "West Bengal", "पश्चिम बंगाल": "West Bengal",
+    
+    # 8 Union Territories
+    "delhi": "Delhi", "new delhi": "Delhi", "nct": "Delhi", "दिल्ली": "Delhi", "नई दिल्ली": "Delhi",
+    "jammu and kashmir": "Jammu and Kashmir", "j&k": "Jammu and Kashmir", "जम्मू और कश्मीर": "Jammu and Kashmir", "kashmir": "Jammu and Kashmir",
+    "ladakh": "Ladakh", "लद्दाख": "Ladakh",
+    "chandigarh": "Chandigarh", "चंडीगढ़": "Chandigarh",
+    "puducherry": "Puducherry", "pondicherry": "Puducherry", "पुडुचेरी": "Puducherry",
+    "andaman and nicobar islands": "Andaman and Nicobar Islands", "andaman": "Andaman and Nicobar Islands", "अंडमान और निकोबार": "Andaman and Nicobar Islands",
+    "dadra and nagar haveli and daman and diu": "Dadra and Nagar Haveli and Daman and Diu", "daman": "Dadra and Nagar Haveli and Daman and Diu", "diu": "Dadra and Nagar Haveli and Daman and Diu",
+    "lakshadweep": "Lakshadweep", "लक्षद्वीप": "Lakshadweep",
+}
+
+# Standalone uppercase abbreviations
+UPPERCASE_STATE_ABBRS: Dict[str, str] = {
+    "MP": "Madhya Pradesh", "UP": "Uttar Pradesh", "HP": "Himachal Pradesh",
+    "AP": "Andhra Pradesh", "TS": "Telangana", "TN": "Tamil Nadu",
+    "WB": "West Bengal", "CG": "Chhattisgarh", "RJ": "Rajasthan",
+    "PB": "Punjab", "HR": "Haryana", "GJ": "Gujarat", "MH": "Maharashtra"
+}
+
+# Major localities / sub-areas and their parent city & state
+KNOWN_LOCALITIES: Dict[str, Dict[str, str]] = {
+    # Indore localities
+    "vijay nagar": {"area": "Vijay Nagar", "city": "Indore", "district": "Indore", "state": "Madhya Pradesh"},
+    "विजय नगर": {"area": "Vijay Nagar", "city": "Indore", "district": "Indore", "state": "Madhya Pradesh"},
+    "sanwer": {"area": "Sanwer Soybean Irrigation Belt", "city": "Indore", "district": "Indore", "state": "Madhya Pradesh"},
+    "सांवेर": {"area": "Sanwer Soybean Irrigation Belt", "city": "Indore", "district": "Indore", "state": "Madhya Pradesh"},
+    "palasia": {"area": "Palasia", "city": "Indore", "district": "Indore", "state": "Madhya Pradesh"},
+    "पलासिया": {"area": "Palasia", "city": "Indore", "district": "Indore", "state": "Madhya Pradesh"},
+    "bhawarkua": {"area": "Bhawarkua", "city": "Indore", "district": "Indore", "state": "Madhya Pradesh"},
+    "भंवरकुआं": {"area": "Bhawarkua", "city": "Indore", "district": "Indore", "state": "Madhya Pradesh"},
+    "rahu": {"area": "Rau", "city": "Indore", "district": "Indore", "state": "Madhya Pradesh"},
+    "rau": {"area": "Rau", "city": "Indore", "district": "Indore", "state": "Madhya Pradesh"},
+    
+    # Bhopal localities
+    "arera hills": {"area": "Arera Hills Betwa Basin Well", "city": "Bhopal", "district": "Bhopal", "state": "Madhya Pradesh"},
+    "अरेरा हिल्स": {"area": "Arera Hills Betwa Basin Well", "city": "Bhopal", "district": "Bhopal", "state": "Madhya Pradesh"},
+    "kolar": {"area": "Kolar", "city": "Bhopal", "district": "Bhopal", "state": "Madhya Pradesh"},
+    "कोलार": {"area": "Kolar", "city": "Bhopal", "district": "Bhopal", "state": "Madhya Pradesh"},
+    "mp nagar": {"area": "MP Nagar", "city": "Bhopal", "district": "Bhopal", "state": "Madhya Pradesh"},
+    "एमपी नगर": {"area": "MP Nagar", "city": "Bhopal", "district": "Bhopal", "state": "Madhya Pradesh"},
+    "bairagarh": {"area": "Bairagarh", "city": "Bhopal", "district": "Bhopal", "state": "Madhya Pradesh"},
+
+    # Ujjain localities
+    "shipra": {"area": "Shipra River Malwa Plateau Well", "city": "Ujjain", "district": "Ujjain", "state": "Madhya Pradesh"},
+    "शिप्रा": {"area": "Shipra River Malwa Plateau Well", "city": "Ujjain", "district": "Ujjain", "state": "Madhya Pradesh"},
+    "mahakaleshwar": {"area": "Mahakaleshwar Area", "city": "Ujjain", "district": "Ujjain", "state": "Madhya Pradesh"},
+
+    # Jaipur localities
+    "sanganer": {"area": "Sanganer Textile Basin Well", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
+    "सांगानेर": {"area": "Sanganer Textile Basin Well", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
+    "malviya nagar": {"area": "Malviya Nagar", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
+    "मालवीय नगर": {"area": "Malviya Nagar", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
+    "mansarovar": {"area": "Mansarovar", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
+    "मानसरोवर": {"area": "Mansarovar", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
+    "vaishali nagar": {"area": "Vaishali Nagar", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
+    "वैशाली नगर": {"area": "Vaishali Nagar", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
+    "amer": {"area": "Amer", "city": "Jaipur", "district": "Jaipur", "state": "Rajasthan"},
+
+    # Delhi localities
+    "dwarka": {"area": "Dwarka", "city": "Delhi", "district": "South West Delhi", "state": "Delhi"},
+    "द्वारका": {"area": "Dwarka", "city": "Delhi", "district": "South West Delhi", "state": "Delhi"},
+    "rohini": {"area": "Rohini", "city": "Delhi", "district": "North West Delhi", "state": "Delhi"},
+    "रोहिणी": {"area": "Rohini", "city": "Delhi", "district": "North West Delhi", "state": "Delhi"},
+
+    # Mumbai localities
+    "bandra": {"area": "Bandra Kurla Coastal Basalt Well", "city": "Mumbai", "district": "Mumbai", "state": "Maharashtra"},
+    "बांद्रा": {"area": "Bandra Kurla Coastal Basalt Well", "city": "Mumbai", "district": "Mumbai", "state": "Maharashtra"},
+    "andheri": {"area": "Andheri", "city": "Mumbai", "district": "Mumbai", "state": "Maharashtra"},
+
+    # Bengaluru localities
+    "whitefield": {"area": "Whitefield", "city": "Bengaluru", "district": "Bengaluru Urban", "state": "Karnataka"},
+    "electronic city": {"area": "Electronic City", "city": "Bengaluru", "district": "Bengaluru Urban", "state": "Karnataka"},
+    "koramangala": {"area": "Koramangala", "city": "Bengaluru", "district": "Bengaluru Urban", "state": "Karnataka"},
+}
+
+# Ambiguous city names in multiple states
+AMBIGUOUS_CITIES: Dict[str, List[Dict[str, str]]] = {
+    "bilaspur": [
+        {"city": "Bilaspur", "district": "Bilaspur", "state": "Chhattisgarh"},
+        {"city": "Bilaspur", "district": "Bilaspur", "state": "Himachal Pradesh"},
+    ],
+    "बिलासपुर": [
+        {"city": "Bilaspur", "district": "Bilaspur", "state": "Chhattisgarh"},
+        {"city": "Bilaspur", "district": "Bilaspur", "state": "Himachal Pradesh"},
+    ],
+    "aurangabad": [
+        {"city": "Chhatrapati Sambhajinagar", "district": "Chhatrapati Sambhajinagar", "state": "Maharashtra"},
+        {"city": "Aurangabad", "district": "Aurangabad", "state": "Bihar"},
+    ],
+    "औरंगाबाद": [
+        {"city": "Chhatrapati Sambhajinagar", "district": "Chhatrapati Sambhajinagar", "state": "Maharashtra"},
+        {"city": "Aurangabad", "district": "Aurangabad", "state": "Bihar"},
+    ],
+    "udaipur": [
+        {"city": "Udaipur", "district": "Udaipur", "state": "Rajasthan"},
+        {"city": "Udaipur", "district": "Gomati", "state": "Tripura"},
+    ],
+    "उदयपुर": [
+        {"city": "Udaipur", "district": "Udaipur", "state": "Rajasthan"},
+        {"city": "Udaipur", "district": "Gomati", "state": "Tripura"},
+    ],
+    "pratapgarh": [
+        {"city": "Pratapgarh", "district": "Pratapgarh", "state": "Rajasthan"},
+        {"city": "Pratapgarh", "district": "Pratapgarh", "state": "Uttar Pradesh"},
+    ],
+    "hamirpur": [
+        {"city": "Hamirpur", "district": "Hamirpur", "state": "Himachal Pradesh"},
+        {"city": "Hamirpur", "district": "Hamirpur", "state": "Uttar Pradesh"},
+    ],
+}
+
+HINDI_CITY_NAMES: Dict[str, str] = {
+    "Indore": "इंदौर", "Bhopal": "भोपाल", "Ujjain": "उज्जैन", "Dewas": "देवास",
+    "Gwalior": "ग्वालियर", "Jabalpur": "जबलपुर", "Sagar": "सागर", "Rewa": "रीवा",
+    "Chhindwara": "छिंदवाड़ा", "Jaipur": "जयपुर", "Jodhpur": "जोधपुर", "Kota": "कोटा",
+    "Bikaner": "बीकानेर", "Ajmer": "अजमेर", "Sikar": "सीकर", "Alwar": "अलवर",
+    "Delhi": "दिल्ली", "New Delhi": "नई दिल्ली", "Mumbai": "मुंबई", "Pune": "पुणे",
+    "Nagpur": "नागपुर", "Nashik": "नासिक", "Thane": "ठाणे", "Lucknow": "लखनऊ",
+    "Kanpur": "कानपुर", "Varanasi": "वाराणसी", "Agra": "आगरा", "Patna": "पटना",
+    "Gaya": "गया", "Bengaluru": "बेंगलुरु", "Hyderabad": "हैदराबाद", "Chennai": "चेन्नई",
+    "Kolkata": "कोलकाता", "Ahmedabad": "अहमदाबाद", "Surat": "सूरत", "Chandigarh": "चंडीगढ़",
+    "Amritsar": "अमृतसर", "Ludhiana": "लुधियाना", "Bilaspur": "बिलासपुर", "Vijay Nagar": "विजय नगर",
+    "Madhya Pradesh": "मध्य प्रदेश", "Rajasthan": "राजस्थान", "Punjab": "पंजाब", "Haryana": "हरियाणा",
+    "Uttar Pradesh": "उत्तर प्रदेश", "Bihar": "बिहार", "Maharashtra": "महाराष्ट्र", "Gujarat": "गुजरात"
+}
+
+class LocationService:
+    def __init__(self):
+        self._cities_map: Dict[str, Dict[str, str]] = {}
+        self._build_cities_map()
+
+    def _build_cities_map(self):
+        """Index all cities and districts from SEED_STATIONS and add common Hindi & regional spellings."""
+        for s in SEED_STATIONS:
+            city = s.get("city")
+            district = s.get("district")
+            state = s.get("state")
+            if city and state:
+                key = city.lower().strip()
+                if key not in self._cities_map:
+                    self._cities_map[key] = {
+                        "city": city,
+                        "district": district or city,
+                        "state": state,
+                    }
+            if district and state:
+                d_key = district.lower().strip()
+                if d_key not in self._cities_map:
+                    self._cities_map[d_key] = {
+                        "city": city or district,
+                        "district": district,
+                        "state": state,
+                    }
+
+        # Add manual Hindi city/district mappings
+        hindi_cities = {
+            "इंदौर": ("Indore", "Indore", "Madhya Pradesh"),
+            "भोपाल": ("Bhopal", "Bhopal", "Madhya Pradesh"),
+            "उज्जैन": ("Ujjain", "Ujjain", "Madhya Pradesh"),
+            "देवास": ("Dewas", "Dewas", "Madhya Pradesh"),
+            "ग्वालियर": ("Gwalior", "Gwalior", "Madhya Pradesh"),
+            "जबलपुर": ("Jabalpur", "Jabalpur", "Madhya Pradesh"),
+            "सागर": ("Sagar", "Sagar", "Madhya Pradesh"),
+            "रीवा": ("Rewa", "Rewa", "Madhya Pradesh"),
+            "छिंदवाड़ा": ("Chhindwara", "Chhindwara", "Madhya Pradesh"),
+            "जयपुर": ("Jaipur", "Jaipur", "Rajasthan"),
+            "जोधपुर": ("Jodhpur", "Jodhpur", "Rajasthan"),
+            "कोटा": ("Kota", "Kota", "Rajasthan"),
+            "बीकानेर": ("Bikaner", "Bikaner", "Rajasthan"),
+            "अजमेर": ("Ajmer", "Ajmer", "Rajasthan"),
+            "सीकर": ("Sikar", "Sikar", "Rajasthan"),
+            "अलवर": ("Alwar", "Alwar", "Rajasthan"),
+            "दिल्ली": ("New Delhi", "Central Delhi", "Delhi"),
+            "मुंबई": ("Mumbai", "Mumbai", "Maharashtra"),
+            "पुणे": ("Pune", "Pune", "Maharashtra"),
+            "नागपुर": ("Nagpur", "Nagpur", "Maharashtra"),
+            "नासिक": ("Nashik", "Nashik", "Maharashtra"),
+            "ठाणे": ("Thane", "Thane", "Maharashtra"),
+            "लखनऊ": ("Lucknow", "Lucknow", "Uttar Pradesh"),
+            "कानपुर": ("Kanpur", "Kanpur", "Uttar Pradesh"),
+            "वाराणसी": ("Varanasi", "Varanasi", "Uttar Pradesh"),
+            "आगरा": ("Agra", "Agra", "Uttar Pradesh"),
+            "प्रयागराज": ("Prayagraj", "Prayagraj", "Uttar Pradesh"),
+            "नोएडा": ("Noida", "Gautam Buddha Nagar", "Uttar Pradesh"),
+            "गाजियाबाद": ("Ghaziabad", "Ghaziabad", "Uttar Pradesh"),
+            "पटना": ("Patna", "Patna", "Bihar"),
+            "गया": ("Gaya", "Gaya", "Bihar"),
+            "बेंगलुरु": ("Bengaluru", "Bengaluru Urban", "Karnataka"),
+            "हैदराबाद": ("Hyderabad", "Hyderabad", "Telangana"),
+            "चेन्नई": ("Chennai", "Chennai", "Tamil Nadu"),
+            "कोलकाता": ("Kolkata", "Kolkata", "West Bengal"),
+            "अहमदाबाद": ("Ahmedabad", "Ahmedabad", "Gujarat"),
+            "सूरत": ("Surat", "Surat", "Gujarat"),
+            "वडोदरा": ("Vadodara", "Vadodara", "Gujarat"),
+            "चंडीगढ़": ("Chandigarh", "Chandigarh", "Chandigarh"),
+            "अमृतसर": ("Amritsar", "Amritsar", "Punjab"),
+            "लुधियाना": ("Ludhiana", "Ludhiana", "Punjab"),
+            "जालंधर": ("Jalandhar", "Jalandhar", "Punjab"),
+        }
+        for h_name, (c, d, s) in hindi_cities.items():
+            self._cities_map[h_name.lower()] = {
+                "city": c,
+                "district": d,
+                "state": s,
+            }
+
+    def _matches_key(self, key: str, q_lower: str, query_raw: str) -> bool:
+        """Safely match key with boundary conditions avoiding substring false positives."""
+        if key.isascii():
+            return bool(re.search(r'\b' + re.escape(key) + r'\b', q_lower))
+        return key in query_raw
+
+    def extract_location(self, query: str) -> Optional[LocationEntity]:
+        """
+        Intelligently extract Indian administrative location entities from user query.
+        Follows priority: Area/Locality > City > District > State > National.
+        Supports English, Hindi, and Hinglish without false positive substring collisions.
+        """
+        if not query or not query.strip():
+            return None
+
+        q_lower = query.lower().strip()
+
+        # Step 0: National Level Check
+        if re.search(r'\b(india|all\s*india|national|country|pan\s*india)\b', q_lower) or re.search(r'(भारत|देश|राष्ट्रीय)', query):
+            has_sublocation = False
+            for state_key in INDIAN_STATES_MAP:
+                if self._matches_key(state_key, q_lower, query):
+                    has_sublocation = True
+                    break
+            for city_key in self._cities_map:
+                if len(city_key) > 3 and self._matches_key(city_key, q_lower, query):
+                    has_sublocation = True
+                    break
+            if not has_sublocation:
+                return LocationEntity(level=LocationLevel.NATIONAL, country="India", raw_matched="India")
+
+        # Step 1: Check for Known Localities / Areas
+        for area_key, area_meta in KNOWN_LOCALITIES.items():
+            if self._matches_key(area_key, q_lower, query):
+                return LocationEntity(
+                    level=LocationLevel.AREA,
+                    country="India",
+                    state=area_meta["state"],
+                    district=area_meta.get("district"),
+                    city=area_meta.get("city"),
+                    area=area_meta["area"],
+                    raw_matched=area_key,
+                )
+
+        # Step 2: Check for Ambiguous City Names across multiple states
+        for amb_key, state_options in AMBIGUOUS_CITIES.items():
+            if self._matches_key(amb_key, q_lower, query):
+                # Check if a state is specified in query to disambiguate
+                selected = state_options[0]
+                matched_specific_state = False
+                for opt in state_options:
+                    st_name = opt["state"].lower()
+                    if st_name in q_lower or (st_name in INDIAN_STATES_MAP and INDIAN_STATES_MAP[st_name].lower() in q_lower):
+                        selected = opt
+                        matched_specific_state = True
+                        break
+                
+                note = None
+                if not matched_specific_state and len(state_options) > 1:
+                    alts = ", ".join([f"{o['city']} ({o['state']})" for o in state_options])
+                    note = f"Note: '{amb_key.title()}' exists in multiple states: {alts}. Showing primary data for {selected['state']}."
+
+                return LocationEntity(
+                    level=LocationLevel.CITY,
+                    country="India",
+                    state=selected["state"],
+                    district=selected["district"],
+                    city=selected["city"],
+                    raw_matched=amb_key,
+                    disambiguation_note=note,
+                )
+
+        # Step 3: Check for Cities / Districts (Sort by length descending so multi-word names match first)
+        sorted_city_keys = sorted(self._cities_map.keys(), key=len, reverse=True)
+        for city_key in sorted_city_keys:
+            if len(city_key) < 3:
+                continue
+            if self._matches_key(city_key, q_lower, query):
+                meta = self._cities_map[city_key]
+                return LocationEntity(
+                    level=LocationLevel.CITY,
+                    country="India",
+                    state=meta["state"],
+                    district=meta["district"],
+                    city=meta["city"],
+                    raw_matched=city_key,
+                )
+
+        # Step 4: Check for Standalone Uppercase State Abbreviations (e.g., MP, UP, HP, AP, TS)
+        for abbr, full_state in UPPERCASE_STATE_ABBRS.items():
+            if re.search(r'\b' + re.escape(abbr) + r'\b', query):
+                return LocationEntity(
+                    level=LocationLevel.STATE,
+                    country="India",
+                    state=full_state,
+                    raw_matched=abbr,
+                )
+
+        # Step 5: Check for States & Union Territories
+        sorted_state_keys = sorted(INDIAN_STATES_MAP.keys(), key=len, reverse=True)
+        for state_key in sorted_state_keys:
+            if self._matches_key(state_key, q_lower, query):
+                canonical_state = INDIAN_STATES_MAP[state_key]
+                return LocationEntity(
+                    level=LocationLevel.STATE,
+                    country="India",
+                    state=canonical_state,
+                    raw_matched=state_key,
+                )
+
+        # Step 6: Check if user asked about a specific unknown location / locality
+        loc_question_pattern = re.search(
+            r'\b(?:groundwater\s+(?:status|level|condition|situation)\s+(?:of|in|for|at))\s+([a-zA-Z\s]{3,30})\b',
+            q_lower
+        )
+        if loc_question_pattern:
+            candidate = loc_question_pattern.group(1).strip()
+            stop_words = {"india", "aquifer", "recharge", "wells", "district", "city", "state", "the", "my", "village", "town"}
+            if candidate not in stop_words and len(candidate) > 2:
+                return LocationEntity(
+                    level=LocationLevel.UNKNOWN,
+                    country="India",
+                    raw_matched=candidate,
+                )
+
+        # Hindi pattern: e.g. "अटलांटिस में भूजल की स्थिति" or "अटलांटिस का भूजल"
+        hindi_loc_match = re.search(
+            r'([^\s]+)\s+(?:में|का|के|की)\s+(?:भूजल|जलस्तर|पानी)',
+            query
+        )
+        if hindi_loc_match:
+            candidate = hindi_loc_match.group(1).strip()
+            hindi_stopwords = {"भारत", "देश", "राज्य", "शहर", "यहाँ", "वहाँ", "अपने", "क्या", "सरल"}
+            if candidate not in hindi_stopwords and len(candidate) > 1:
+                return LocationEntity(
+                    level=LocationLevel.UNKNOWN,
+                    country="India",
+                    raw_matched=candidate,
+                )
+
+        return None
+
+    def get_location_metrics(self, entity: LocationEntity, db: Any = None) -> LocationMetrics:
+        """
+        Query MongoDB or SEED_STATIONS for location-specific groundwater records.
+        Aggregates hydrogeological metrics and handles fallback hierarchically.
+        """
+        # Level 1: National Level
+        if entity.level == LocationLevel.NATIONAL:
+            nat_dict = NATIONAL_SUMMARY.model_dump()
+            return LocationMetrics(
+                entity=entity,
+                has_data=True,
+                station_count=NATIONAL_SUMMARY.total_assessment_units,
+                avg_stage_of_extraction=NATIONAL_SUMMARY.national_stage_of_extraction_pct,
+                national_metric=nat_dict,
+                dominant_category="SAFE",
+                provenance="Central Ground Water Board (CGWB) Dynamic Assessment of India 2024",
+            )
+
+        # Level 2: Unknown Location
+        if entity.level == LocationLevel.UNKNOWN:
+            return LocationMetrics(
+                entity=entity,
+                has_data=False,
+                parent_fallback_used=False,
+                parent_fallback_message=f"No verified CGWB hydrogeological or observation well records exist for '{entity.raw_matched.title()}'.",
+            )
+
+        # Fetch records from MongoDB if available, otherwise from SEED_STATIONS
+        matching_stations: List[Dict[str, Any]] = []
+
+        if db is not None:
+            try:
+                query: Dict[str, Any] = {}
+                if entity.area:
+                    query["area"] = {"$regex": re.escape(entity.area), "$options": "i"}
+                elif entity.city:
+                    query["city"] = {"$regex": f"^{re.escape(entity.city)}$", "$options": "i"}
+                elif entity.district:
+                    query["district"] = {"$regex": f"^{re.escape(entity.district)}$", "$options": "i"}
+                elif entity.state:
+                    query["state"] = {"$regex": f"^{re.escape(entity.state)}$", "$options": "i"}
+
+                cursor = db.groundwater_data.find(query)
+                matching_stations = list(cursor)
+            except Exception as e:
+                print(f"[LocationService] MongoDB query exception: {e}. Utilizing SEED_STATIONS.")
+                matching_stations = []
+
+        if not matching_stations:
+            if entity.area:
+                area_clean = entity.area.lower()
+                matching_stations = [
+                    s for s in SEED_STATIONS
+                    if area_clean in s.get("area", "").lower() or area_clean in s.get("station_name", "").lower()
+                ]
+            elif entity.city:
+                city_clean = entity.city.lower()
+                matching_stations = [
+                    s for s in SEED_STATIONS
+                    if s.get("city", "").lower() == city_clean or s.get("district", "").lower() == city_clean
+                ]
+            elif entity.district:
+                dist_clean = entity.district.lower()
+                matching_stations = [
+                    s for s in SEED_STATIONS
+                    if s.get("district", "").lower() == dist_clean or s.get("city", "").lower() == dist_clean
+                ]
+            elif entity.state:
+                st_clean = entity.state.lower()
+                matching_stations = [
+                    s for s in SEED_STATIONS
+                    if s.get("state", "").lower() == st_clean
+                ]
+
+        # Handle Area Fallback to Parent City/District if direct Area has 0 stations
+        parent_fallback_used = False
+        parent_msg = None
+        if entity.level == LocationLevel.AREA and len(matching_stations) == 0:
+            parent_fallback_used = True
+            parent_msg = (
+                f"No dedicated CGWB observation station is currently positioned directly inside '{entity.area}'. "
+                f"Displaying groundwater records from the parent {entity.city or entity.district} cluster in {entity.state}."
+            )
+            if entity.city:
+                c_clean = entity.city.lower()
+                matching_stations = [
+                    s for s in SEED_STATIONS
+                    if s.get("city", "").lower() == c_clean or s.get("district", "").lower() == c_clean
+                ]
+
+        # Retrieve State Metric if state is identified
+        state_dict = None
+        if entity.state:
+            sm = next((s for s in STATE_METRICS if s.state.lower() == entity.state.lower()), None)
+            if sm:
+                state_dict = sm.model_dump()
+
+        if not matching_stations:
+            if state_dict:
+                return LocationMetrics(
+                    entity=entity,
+                    has_data=True,
+                    station_count=state_dict.get("safe_units", 0) + state_dict.get("over_exploited_units", 0),
+                    avg_stage_of_extraction=state_dict.get("stage_of_extraction_pct"),
+                    dominant_category=state_dict.get("dominant_category", "SAFE"),
+                    state_metric=state_dict,
+                    provenance="Central Ground Water Board (CGWB) State Assessment 2024",
+                )
+            return LocationMetrics(
+                entity=entity,
+                has_data=False,
+                parent_fallback_used=parent_fallback_used,
+                parent_fallback_message=parent_msg or f"No monitoring station data found for '{entity.raw_matched.title()}'.",
+            )
+
+        # Compute dynamic aggregates from actual matching records
+        st_count = len(matching_stations)
+        pre_levels = [s["pre_monsoon_mbgl"] for s in matching_stations if "pre_monsoon_mbgl" in s]
+        post_levels = [s["post_monsoon_mbgl"] for s in matching_stations if "post_monsoon_mbgl" in s]
+        fluctuations = [s["fluctuation_mbgl"] for s in matching_stations if "fluctuation_mbgl" in s]
+        extraction_stages = [s["stage_of_extraction_pct"] for s in matching_stations if "stage_of_extraction_pct" in s]
+
+        avg_pre = round(sum(pre_levels) / len(pre_levels), 2) if pre_levels else None
+        avg_post = round(sum(post_levels) / len(post_levels), 2) if post_levels else None
+        avg_fluc = round(sum(fluctuations) / len(fluctuations), 2) if fluctuations else None
+        avg_stage = round(sum(extraction_stages) / len(extraction_stages), 2) if extraction_stages else None
+
+        cat_dist: Dict[str, int] = {}
+        for s in matching_stations:
+            cat = s.get("category", "UNKNOWN")
+            cat_dist[cat] = cat_dist.get(cat, 0) + 1
+
+        dom_cat = max(cat_dist.items(), key=lambda x: x[1])[0] if cat_dist else "SAFE"
+
+        return LocationMetrics(
+            entity=entity,
+            has_data=True,
+            station_count=st_count,
+            avg_pre_monsoon=avg_pre,
+            avg_post_monsoon=avg_post,
+            avg_fluctuation=avg_fluc,
+            avg_stage_of_extraction=avg_stage,
+            category_distribution=cat_dist,
+            dominant_category=dom_cat,
+            stations=matching_stations,
+            state_metric=state_dict,
+            provenance="CGWB National Hydrograph Monitoring Stations & DWLR Telemetry 2024",
+            parent_fallback_used=parent_fallback_used,
+            parent_fallback_message=parent_msg,
+        )
+
+    def format_location_response(self, metrics: LocationMetrics, language: str = "en") -> str:
+        """
+        Synthesize a highly informative, location-specific, grounded Markdown response.
+        Distinguishes station-level observations from official state assessments.
+        """
+        entity = metrics.entity
+        lang = language
+
+        # 1. Unknown / No Data Case
+        if not metrics.has_data:
+            if lang == "hi":
+                return (
+                    f"### {entity.raw_matched.title()} भूजल जानकारी अनुपलब्ध\n\n"
+                    f"केंद्रीय भूजल बोर्ड (CGWB) और IN-GRES डेटाबेस में **'{entity.raw_matched.title()}'** के लिए कोई आधिकारिक भूजल निगरानी स्टेशन या रिकॉर्ड उपलब्ध नहीं है।\n\n"
+                    f"> **सुझाव:** कृपया जिले (जैसे इंदौर, भोपाल, जयपुर) या राज्य (जैसे मध्य प्रदेश, राजस्थान) का नाम दर्ज करके पुनः प्रयास करें।"
+                )
+            return (
+                f"### Groundwater Intelligence: '{entity.raw_matched.title()}'\n\n"
+                f"No verified hydrogeological records or CGWB monitoring stations were found for **'{entity.raw_matched.title()}'** in the official IN-GRES database.\n\n"
+                f"> **System Notice:** Please verify the location spelling or query by the parent district (e.g. *Indore*, *Bhopal*, *Jaipur*) or state (e.g. *Madhya Pradesh*, *Rajasthan*)."
+            )
+
+        # 2. National Level
+        if entity.level == LocationLevel.NATIONAL and metrics.national_metric:
+            nat = metrics.national_metric
+            if lang == "hi":
+                return (
+                    "### भारत: राष्ट्रीय भूजल स्थिति (CGWB 2024)\n\n"
+                    "केंद्रीय भूजल बोर्ड (CGWB) और जल शक्ति मंत्रालय के राष्ट्रीय मूल्यांकन 2024 के अनुसार भारत का भूजल विवरण:\n\n"
+                    f"* **कुल वार्षिक भूजल पुनर्भरण:** **{nat.get('total_annual_recharge_bcm')} BCM** (अरब घन मीटर)\n"
+                    f"* **वार्षिक दोहन योग्य भूजल संसाधन:** **{nat.get('annual_extractable_resource_bcm')} BCM**\n"
+                    f"* **कुल वार्षिक भूजल निष्कर्षण:** **{nat.get('total_extraction_bcm')} BCM**\n"
+                    f"* **राष्ट्रीय भूजल निष्कर्षण दर (Stage of Extraction):** **{nat.get('national_stage_of_extraction_pct')}%** (श्रेणी: **सुरक्षित / Safe**)\n\n"
+                    "#### 7,098 मूल्यांकन इकाइयों का राष्ट्रीय वर्गीकरण:\n"
+                    f"* **सुरक्षित (Safe):** {nat.get('safe_pct')}%\n"
+                    f"* **अर्ध-नाजुक (Semi-Critical):** {nat.get('semi_critical_pct')}%\n"
+                    f"* **नाजुक (Critical):** {nat.get('critical_pct')}%\n"
+                    f"* **अति-दोहित (Over-Exploited):** {nat.get('over_exploited_pct')}%\n"
+                    f"* **लवणीय (Saline):** {nat.get('saline_pct')}%\n\n"
+                    "> **स्रोत:** Dynamic Ground Water Resources Assessment of India (GEC-2015)."
+                )
+            return (
+                "### National Groundwater Assessment of India (CGWB 2024)\n\n"
+                "According to the official Central Ground Water Board (CGWB) and Ministry of Jal Shakti National Assessment:\n\n"
+                f"* **Total Annual Groundwater Recharge:** **{nat.get('total_annual_recharge_bcm')} BCM**\n"
+                f"* **Annual Extractable Resource:** **{nat.get('annual_extractable_resource_bcm')} BCM**\n"
+                f"* **Total Annual Groundwater Extraction:** **{nat.get('total_extraction_bcm')} BCM**\n"
+                f"* **National Stage of Ground Water Extraction:** **{nat.get('national_stage_of_extraction_pct')}%** (Category: **Safe**)\n\n"
+                "#### Categorization across 7,098 Assessment Units:\n"
+                f"* **Safe:** {nat.get('safe_pct')}%\n"
+                f"* **Semi-Critical:** {nat.get('semi_critical_pct')}%\n"
+                f"* **Critical:** {nat.get('critical_pct')}%\n"
+                f"* **Over-Exploited:** {nat.get('over_exploited_pct')}%\n"
+                f"* **Saline:** {nat.get('saline_pct')}%\n\n"
+                "> **Source:** Dynamic Ground Water Resources Assessment of India (2024), GEC-2015 methodology."
+            )
+
+        # 3. State Level
+        if entity.level == LocationLevel.STATE and metrics.state_metric:
+            sm = metrics.state_metric
+            total_units = (
+                sm.get("safe_units", 0) + sm.get("semi_critical_units", 0) +
+                sm.get("critical_units", 0) + sm.get("over_exploited_units", 0) + sm.get("saline_units", 0)
+            )
+            st_name = entity.state or sm.get("state", "State")
+            st_hindi = HINDI_CITY_NAMES.get(st_name, st_name)
+            if lang == "hi":
+                return (
+                    f"### {st_hindi} भूजल संसाधन मूल्यांकन (CGWB 2024)\n\n"
+                    f"केंद्रीय भूजल बोर्ड (CGWB) और IN-GRES के नवीनतम आधिकारिक आंकड़ों के अनुसार, **{st_hindi} ({st_name})** का भूजल विवरण:\n\n"
+                    f"* **वार्षिक भूजल पुनर्भरण:** **{sm.get('total_recharge_bcm')} BCM**\n"
+                    f"* **कुल वार्षिक निष्कर्षण:** **{sm.get('total_extraction_bcm')} BCM**\n"
+                    f"* **भूजल दोहन की स्थिति (Stage of Extraction):** **{sm.get('stage_of_extraction_pct')}%** (समग्र श्रेणी: **{sm.get('dominant_category', 'SAFE').title()}**)\n\n"
+                    f"#### मूल्यांकन इकाइयों का विवरण (कुल {total_units} इकाइयाँ):\n"
+                    f"* **सुरक्षित (Safe):** {sm.get('safe_units')} ब्लॉक\n"
+                    f"* **अर्ध-नाजुक (Semi-Critical):** {sm.get('semi_critical_units')} ब्लॉक\n"
+                    f"* **नाजुक (Critical):** {sm.get('critical_units')} ब्लॉक\n"
+                    f"* **अति-दोहित (Over-Exploited):** {sm.get('over_exploited_units')} ब्लॉक\n"
+                    f"* **लवणीय (Saline):** {sm.get('saline_units')} ब्लॉक\n\n"
+                    f"> **सत्यापित स्रोत:** CGWB राष्ट्रीय भूजल संसाधन आकलन (2024)। विस्तृत ब्लॉक स्तर हेतु GIS मैप देखें।"
+                )
+            return (
+                f"### Groundwater Assessment of {st_name} (CGWB 2024)\n\n"
+                f"According to the Central Ground Water Board (CGWB) & IN-GRES National Assessment, the hydrogeological status of **{st_name}** is as follows:\n\n"
+                f"* **Annual Groundwater Recharge:** **{sm.get('total_recharge_bcm')} BCM**\n"
+                f"* **Total Annual Extraction:** **{sm.get('total_extraction_bcm')} BCM**\n"
+                f"* **Stage of Ground Water Extraction:** **{sm.get('stage_of_extraction_pct')}%** (Category: **{sm.get('dominant_category', 'SAFE').title()}**)\n\n"
+                f"#### Assessment Units Breakdown (Total: {total_units} units evaluated):\n"
+                f"* **Safe:** {sm.get('safe_units')} units\n"
+                f"* **Semi-Critical:** {sm.get('semi_critical_units')} units\n"
+                f"* **Critical:** {sm.get('critical_units')} units\n"
+                f"* **Over-Exploited:** {sm.get('over_exploited_units')} units\n"
+                f"* **Saline:** {sm.get('saline_units')} units\n\n"
+                f"> **Verified Source:** CGWB Dynamic Ground Water Resources Assessment of India (2024)."
+            )
+
+        # 4. City, District, or Area Specific Response
+        loc_title_raw = entity.area if entity.level == LocationLevel.AREA and not metrics.parent_fallback_used else (entity.city or entity.district)
+        loc_title_hindi = HINDI_CITY_NAMES.get(loc_title_raw, loc_title_raw)
+        parent_state_hindi = HINDI_CITY_NAMES.get(entity.state, entity.state)
+        
+        parent_info_en = f"{entity.district}, {entity.state}" if entity.district != entity.city else f"{entity.state}"
+        parent_info_hi = f"{parent_state_hindi}"
+
+        # Build station bullets
+        st_bullets_en = []
+        st_bullets_hi = []
+        for s in metrics.stations[:5]:
+            st_name = s.get("station_name", "Monitoring Station")
+            st_code = s.get("station_code", "")
+            pre = s.get("pre_monsoon_mbgl", "N/A")
+            post = s.get("post_monsoon_mbgl", "N/A")
+            fluc = s.get("fluctuation_mbgl", "N/A")
+            soe = s.get("stage_of_extraction_pct", "N/A")
+            cat = s.get("category", "N/A")
+            basin = s.get("basin", "River Basin")
+            
+            st_bullets_en.append(
+                f"* **{st_name}** (`{st_code}` | {basin}):\n"
+                f"  - Pre-Monsoon Depth: **{pre} mbgl** | Post-Monsoon Depth: **{post} mbgl** (Seasonal Rise: **{fluc} mbgl**)\n"
+                f"  - Extraction Stage: **{soe}%** | Classification: **{cat}**"
+            )
+            st_bullets_hi.append(
+                f"* **{st_name}** (`{st_code}` | बेसिन: {basin}):\n"
+                f"  - प्री-मानसून गहराई: **{pre} mbgl** | पोस्ट-मानसून गहराई: **{post} mbgl** (मौसमी सुधार: **{fluc} mbgl**)\n"
+                f"  - दोहन दर (Stage of Extraction): **{soe}%** | श्रेणी: **{cat}**"
+            )
+
+        stations_str_en = "\n".join(st_bullets_en)
+        stations_str_hi = "\n".join(st_bullets_hi)
+
+        cat_summary_en = ", ".join([f"{count} {cat}" for cat, count in metrics.category_distribution.items()])
+        cat_summary_hi = ", ".join([f"{count} {cat}" for cat, count in metrics.category_distribution.items()])
+
+        # Build fallback note
+        fallback_note_en = f"\n> **Area Coverage Note:** {metrics.parent_fallback_message}\n" if metrics.parent_fallback_used else ""
+        fallback_note_hi = f"\n> **इलाका कवरेज नोट:** {metrics.parent_fallback_message}\n" if metrics.parent_fallback_used else ""
+
+        disambiguation_en = f"\n> {entity.disambiguation_note}\n" if entity.disambiguation_note else ""
+        disambiguation_hi = f"\n> {entity.disambiguation_note}\n" if entity.disambiguation_note else ""
+
+        if lang == "hi":
+            return (
+                f"### {loc_title_hindi} ({loc_title_raw}) भूजल स्थिति एवं जलस्तर विवरण ({parent_info_hi})\n\n"
+                f"केंद्रीय भूजल बोर्ड (CGWB) और IN-GRES के नवीनतम निगरानी आंकड़ों (2024) के अनुसार **{loc_title_hindi}** का विवरण:\n\n"
+                f"{disambiguation_hi}"
+                f"{fallback_note_hi}"
+                f"#### मुख्य जलवैज्ञानिक मापदंड (औसत):\n"
+                f"* **प्री-मानसून जलस्तर गहराई:** **{metrics.avg_pre_monsoon} mbgl** (मीटर भूतल नीचे)\n"
+                f"* **पोस्ट-मानसून जलस्तर गहराई:** **{metrics.avg_post_monsoon} mbgl**\n"
+                f"* **मानसून पुनर्भरण सुधार (Fluctuation):** **{metrics.avg_fluctuation} mbgl**\n"
+                f"* **भूजल दोहन दर (Stage of Extraction):** **{metrics.avg_stage_of_extraction}%**\n"
+                f"* **समग्र श्रेणी (Category):** **{metrics.dominant_category}** ({cat_summary_hi})\n\n"
+                f"#### सक्रिय CGWB निगरानी स्टेशन:\n"
+                f"{stations_str_hi}\n\n"
+                f"> **सत्यापित स्रोत:** {metrics.provenance}। जलस्तर 'मीटर भूतल नीचे' (mbgl) में दर्ज है।"
+            )
+
+        return (
+            f"### Groundwater Status of {loc_title_raw} ({parent_info_en})\n\n"
+            f"According to the official Central Ground Water Board (CGWB) and IN-GRES National Telemetry Network (2024):\n\n"
+            f"{disambiguation_en}"
+            f"{fallback_note_en}"
+            f"#### Key Hydrogeological Observations (Averages):\n"
+            f"* **Pre-Monsoon Water Table Depth:** **{metrics.avg_pre_monsoon} mbgl** (meters below ground level)\n"
+            f"* **Post-Monsoon Water Table Depth:** **{metrics.avg_post_monsoon} mbgl**\n"
+            f"* **Seasonal Monsoon Water Level Rise:** **{metrics.avg_fluctuation} mbgl**\n"
+            f"* **Stage of Ground Water Extraction:** **{metrics.avg_stage_of_extraction}%**\n"
+            f"* **Hydrogeological Classification:** **{metrics.dominant_category}** ({cat_summary_en})\n\n"
+            f"#### Active CGWB Observation Stations in this Cluster:\n"
+            f"{stations_str_en}\n\n"
+            f"> **Verified Source:** {metrics.provenance}. All depths measured in meters below ground level (mbgl)."
+        )
+
+location_service = LocationService()

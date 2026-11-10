@@ -82,7 +82,7 @@ async def send_chat_message(
         async def event_generator():
             # Generate grounded response once in a single pass
             full_response_text, citations, follow_ups = await ai_service.generate_response(
-                chat_req.message, formatted_history, chat_req.language
+                chat_req.message, formatted_history, chat_req.language, db=db
             )
 
             # Stream tokens smoothly to client
@@ -139,7 +139,7 @@ async def send_chat_message(
 
     # 5. Non-streaming regular response
     answer, citations, follow_ups = await ai_service.generate_response(
-        chat_req.message, formatted_history, chat_req.language
+        chat_req.message, formatted_history, chat_req.language, db=db
     )
 
     asst_msg_doc = {

@@ -6,6 +6,7 @@ import httpx
 from app.core.config import settings
 from app.services.rag_service import rag_engine
 from app.services.groundwater_service import STATE_METRICS, NATIONAL_SUMMARY, HISTORICAL_TRENDS
+from app.services.location_service import location_service, LocationEntity, LocationMetrics, LocationLevel
 from app.models.conversation import SourceCitation
 
 INDIAN_LANGUAGE_MAP = {
@@ -58,8 +59,7 @@ class AIService:
     def detect_language(self, query: str, requested_lang: str = "en") -> str:
         """
         Auto-detect the language requested or used by the user.
-        Prioritizes user prompt explicit language cues (e.g. 'in Bengali', 'हिन्दी में')
-        and script matching over default browser locale.
+        Prioritizes user prompt explicit language cues and script matching.
         """
         if not query:
             return requested_lang or "en"
@@ -83,7 +83,6 @@ class AIService:
         if not pronoun_match or not history:
             return query
 
-        # Find the most recent user prompt in history
         last_user_query = ""
         for turn in reversed(history):
             if turn.get("role") == "user" and turn.get("content"):
@@ -93,12 +92,17 @@ class AIService:
         if not last_user_query:
             return query
 
-        # Check for key groundwater topics in previous turn
         last_lower = last_user_query.lower()
         if "recharge" in last_lower or "पुनर्भरण" in last_lower:
             return f"{query} (referring to groundwater recharge / भूजल पुनर्भरण)"
         elif "gis" in last_lower:
             return f"{query} (referring to GIS in IN-GRES)"
+        elif "indore" in last_lower:
+            return f"{query} (referring to Indore groundwater)"
+        elif "bhopal" in last_lower:
+            return f"{query} (referring to Bhopal groundwater)"
+        elif "jaipur" in last_lower:
+            return f"{query} (referring to Jaipur groundwater)"
         elif "madhya pradesh" in last_lower or "mp" in last_lower:
             return f"{query} (referring to Madhya Pradesh groundwater)"
         elif "punjab" in last_lower or "rajasthan" in last_lower:
@@ -113,15 +117,41 @@ class AIService:
         query: str,
         conversation_history: List[Dict[str, str]],
         language: str = "en",
+        db: Any = None,
     ) -> Tuple[str, List[SourceCitation], List[str]]:
         """
         Generate grounded groundwater response with authentic citations and suggested follow-ups.
-        Answers distinct user queries with non-repetitive, semantically targeted responses.
+        Answers distinct user queries with non-repetitive, location-aware, semantically targeted responses.
         """
         effective_language = self.detect_language(query, language)
         search_query = self._resolve_contextual_query(query, conversation_history)
 
-        # Step 1: Retrieve relevant RAG passages via semantic ChromaDB
+        # -------------------------------------------------------------
+        # STEP 1: Check for Location Intelligence Entity (Area, City, District, State, National)
+        # -------------------------------------------------------------
+        location_entity = location_service.extract_location(query) or location_service.extract_location(search_query)
+        if location_entity:
+            metrics = location_service.get_location_metrics(location_entity, db)
+            citations: List[SourceCitation] = self._build_location_citations(metrics)
+
+            if settings.GEMINI_API_KEY and settings.AI_PROVIDER == "gemini":
+                try:
+                    answer = await self._call_gemini_api_for_location(
+                        query, location_entity, metrics, conversation_history, effective_language
+                    )
+                    follow_ups = self._generate_location_follow_ups(location_entity, effective_language)
+                    return answer, citations, follow_ups
+                except Exception as e:
+                    print(f"[AIService] Gemini API location notice: {e}. Utilizing dynamic location engine.")
+
+            # Dynamic Grounded Location Response
+            answer = location_service.format_location_response(metrics, effective_language)
+            follow_ups = self._generate_location_follow_ups(location_entity, effective_language)
+            return answer, citations, follow_ups
+
+        # -------------------------------------------------------------
+        # STEP 2: General Topic RAG Retrieval via ChromaDB
+        # -------------------------------------------------------------
         retrieved_chunks = rag_engine.retrieve(search_query, top_k=3)
         citations: List[SourceCitation] = []
         for chunk in retrieved_chunks:
@@ -134,7 +164,7 @@ class AIService:
                     excerpt=chunk["text"][:280] + "...",
                 ))
 
-        # Step 2: Attempt Gemini API if configured
+        # Check if external Gemini API Key is configured
         if settings.GEMINI_API_KEY and settings.AI_PROVIDER == "gemini":
             try:
                 answer = await self._call_gemini_api(query, retrieved_chunks, conversation_history, effective_language)
@@ -143,7 +173,7 @@ class AIService:
             except Exception as e:
                 print(f"[AIService] Gemini API notice: {e}. Utilizing dynamic grounded engine.")
 
-        # Step 3: Domain-Grounded Dynamic Semantic Knowledge Engine
+        # Domain-Grounded Dynamic Semantic Knowledge Engine
         answer = self._generate_grounded_answer(query, search_query, retrieved_chunks, conversation_history, effective_language)
         follow_ups = self._generate_follow_ups(query, effective_language)
         return answer, citations, follow_ups
@@ -153,14 +183,155 @@ class AIService:
         query: str,
         conversation_history: List[Dict[str, str]],
         language: str = "en",
+        db: Any = None,
     ) -> AsyncGenerator[str, None]:
         """Stream chunks of the answer for real-time typing experience."""
-        answer, citations, follow_ups = await self.generate_response(query, conversation_history, language)
+        answer, citations, follow_ups = await self.generate_response(query, conversation_history, language, db=db)
         words = answer.split(" ")
         for i, word in enumerate(words):
             chunk = word + (" " if i < len(words) - 1 else "")
             yield chunk
             await asyncio.sleep(0.012)
+
+    def _build_location_citations(self, metrics: LocationMetrics) -> List[SourceCitation]:
+        citations = []
+        if metrics.stations:
+            for s in metrics.stations[:3]:
+                st_name = s.get("station_name", "Station")
+                st_code = s.get("station_code", "")
+                dist = s.get("district", "")
+                st = s.get("state", "")
+                pre = s.get("pre_monsoon_mbgl", "N/A")
+                post = s.get("post_monsoon_mbgl", "N/A")
+                fluc = s.get("fluctuation_mbgl", "N/A")
+                soe = s.get("stage_of_extraction_pct", "N/A")
+                cat = s.get("category", "N/A")
+                citations.append(SourceCitation(
+                    title=f"{st_name} ({st_code})",
+                    organization="Central Ground Water Board (CGWB) & NWIC Telemetry",
+                    page=s.get("year", 2024),
+                    url="https://indiawris.gov.in/",
+                    excerpt=f"Observation Station {st_name} ({dist}, {st}): Pre-monsoon {pre} mbgl, Post-monsoon {post} mbgl (Fluctuation {fluc} mbgl). Stage of Extraction: {soe}%, Category: {cat}."
+                ))
+        elif metrics.state_metric:
+            sm = metrics.state_metric
+            citations.append(SourceCitation(
+                title=f"Dynamic Ground Water Resource Assessment of {metrics.entity.state} (2024)",
+                organization="Central Ground Water Board (CGWB), Ministry of Jal Shakti",
+                page=2024,
+                url="https://cgwb.gov.in/en/ground-water-assessment",
+                excerpt=f"State Assessment for {metrics.entity.state}: Annual Extractable Resource {sm.get('total_recharge_bcm')} BCM, Extraction {sm.get('total_extraction_bcm')} BCM, Stage of Extraction {sm.get('stage_of_extraction_pct')}%, Category {sm.get('dominant_category')}."
+            ))
+        elif metrics.national_metric:
+            citations.append(SourceCitation(
+                title="Dynamic Ground Water Resources Assessment of India (2023-2024)",
+                organization="Central Ground Water Board (CGWB), Ministry of Jal Shakti",
+                page=14,
+                url="https://cgwb.gov.in/en/ground-water-assessment",
+                excerpt="Total Annual Recharge 449.08 BCM, Extractable Resource 407.21 BCM, Total Extraction 241.34 BCM, National Stage of Extraction 59.26%."
+            ))
+        return citations
+
+    def _generate_location_follow_ups(self, entity: LocationEntity, language: str) -> List[str]:
+        loc = entity.area or entity.city or entity.district or entity.state or "India"
+        if language == "hi":
+            return [
+                f"{loc} में जलस्तर में सुधार हेतु कौन से उपाय प्रभावी हैं?",
+                f"{loc} के जलभृतों (aquifers) की मुख्य विशेषताएं क्या हैं?",
+                f"पास के क्षेत्रों की तुलना में {loc} की क्या स्थिति है?",
+                f"IN-GRES GIS नक्शे पर {loc} के कुओं की स्थिति देखें।",
+            ]
+        return [
+            f"What artificial recharge structures are recommended for {loc}?",
+            f"How does the aquifer geology impact water availability in {loc}?",
+            f"Compare groundwater extraction in {loc} with neighboring districts",
+            f"View {loc} observation wells and piezometer data on the GIS Map",
+        ]
+
+    async def _call_gemini_api_for_location(
+        self,
+        query: str,
+        entity: LocationEntity,
+        metrics: LocationMetrics,
+        history: List[Dict[str, str]],
+        language: str,
+    ) -> str:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.LLM_MODEL}:generateContent?key={settings.GEMINI_API_KEY}"
+        target_lang = INDIAN_LANGUAGE_MAP.get(language, "English")
+
+        st_lines = []
+        for s in metrics.stations[:5]:
+            st_lines.append(
+                f"- Station: {s.get('station_name')} (Code: {s.get('station_code')}), Basin: {s.get('basin')}, "
+                f"Pre-monsoon: {s.get('pre_monsoon_mbgl')} mbgl, Post-monsoon: {s.get('post_monsoon_mbgl')} mbgl, "
+                f"Fluctuation: {s.get('fluctuation_mbgl')} mbgl, Extraction Stage: {s.get('stage_of_extraction_pct')}%, "
+                f"Category: {s.get('category')}."
+            )
+        stations_text = "\n".join(st_lines) if st_lines else "No individual station telemetry available."
+
+        system_instruction = (
+            "You are IN-GRES AI, the official virtual assistant for the India Groundwater Resource Estimation System (IN-GRES), "
+            "developed under the Central Ground Water Board (CGWB), Department of Water Resources, Ministry of Jal Shakti. "
+            f"CRITICAL: Answer the query specifically and accurately in {target_lang}. "
+            f"The user is asking about the location '{entity.raw_matched}' (Level: {entity.level.value}). "
+            "Ground your answer STRICTLY on the actual retrieved CGWB database records. "
+            "Do NOT fabricate or alter any numbers. All water level depths are in meters below ground level (mbgl). "
+            "If an area has no direct station and parent data is provided, explicitly state this transparently. "
+            "If no records exist for an unknown location, state clearly that no CGWB station exists for it."
+        )
+
+        db_context = (
+            f"LOCATION CONTEXT:\n"
+            f"- Requested Entity: {entity.raw_matched}\n"
+            f"- Geographical Level: {entity.level.value}\n"
+            f"- State: {entity.state or 'National'}\n"
+            f"- District: {entity.district or 'N/A'}\n"
+            f"- City: {entity.city or 'N/A'}\n"
+            f"- Area: {entity.area or 'N/A'}\n"
+            f"- Disambiguation: {entity.disambiguation_note or 'None'}\n"
+            f"- Fallback Note: {metrics.parent_fallback_message or 'None'}\n\n"
+            f"CGWB DATABASE RECORDS:\n"
+            f"- Total Stations Found: {metrics.station_count}\n"
+            f"- Average Pre-Monsoon Depth: {metrics.avg_pre_monsoon} mbgl\n"
+            f"- Average Post-Monsoon Depth: {metrics.avg_post_monsoon} mbgl\n"
+            f"- Average Seasonal Fluctuation: {metrics.avg_fluctuation} mbgl\n"
+            f"- Average Stage of Extraction: {metrics.avg_stage_of_extraction}%\n"
+            f"- Dominant Category: {metrics.dominant_category}\n"
+            f"- Station Observations:\n{stations_text}\n"
+        )
+
+        contents = []
+        for turn in history[-6:]:
+            role = "user" if turn.get("role") == "user" else "model"
+            content = turn.get("content", "").strip()
+            if content:
+                contents.append({"role": role, "parts": [{"text": content}]})
+
+        current_prompt = (
+            f"SYSTEM INSTRUCTION: {system_instruction}\n\n"
+            f"DATA RECORDS:\n{db_context}\n\n"
+            f"USER QUERY: {query}\n\n"
+            f"Provide a structured, location-specific answer in {target_lang} using clear markdown formatting, bold metrics, and bullet points."
+        )
+        contents.append({"role": "user", "parts": [{"text": current_prompt}]})
+
+        payload = {
+            "contents": contents,
+            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 1024}
+        }
+
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(url, json=payload)
+            if resp.status_code in (400, 401, 403):
+                raise Exception(f"Gemini API auth error {resp.status_code}: {resp.text}")
+            resp.raise_for_status()
+            data = resp.json()
+            candidates = data.get("candidates", [])
+            if candidates and "content" in candidates[0]:
+                parts = candidates[0]["content"].get("parts", [])
+                if parts and "text" in parts[0]:
+                    return parts[0]["text"]
+            raise Exception("No text found in Gemini response candidate")
 
     async def _call_gemini_api(
         self,
@@ -182,7 +353,6 @@ class AIService:
             "politely state that as IN-GRES Assistant you only provide verified groundwater intelligence. Never invent fake data."
         )
 
-        # Build contents array with multi-turn history
         contents = []
         for turn in history[-6:]:
             role = "user" if turn.get("role") == "user" else "model"
@@ -274,12 +444,7 @@ class AIService:
         if (re.search(r'\b(what\s+is\s+groundwater\s+recharge|define|meaning|kya\s+hota\s+hai|kya\s+hai)\b', q_lower) or "क्या होता है" in query) and ("recharge" in search_lower or "पुनर्भरण" in search_lower):
             return self._build_recharge_definition_response(language)
 
-        # 8. Intent: Specific State Inquiry from all 36 States/UTs
-        matched_state = self._find_state_in_query(search_lower)
-        if matched_state:
-            return self._build_state_specific_response(matched_state, language)
-
-        # 9. Out-of-Scope / Non-Domain Query Check
+        # 8. Out-of-Scope / Non-Domain Query Check
         is_water_domain = bool(
             re.search(r'\b(water|groundwater|aquifer|recharge|well|borewell|gis|ingres|cgwb|mbgl|bcm|monsoon|rain|punjab|rajasthan|madhya\s*pradesh|bhopal|indore|gujarat|maharashtra|haryana|tamil|karnataka|uttar|bihar|bengal|kerala|andhra|telangana|odisha|assam)\b', search_lower) or
             re.search(r'(जल|भूजल|पानी|जलभृत|पुनर्भरण|कुआं|नलकूप|मध्यप्रदेश|इंदौर|उज्जैन|भोपाल)', query)
@@ -287,26 +452,8 @@ class AIService:
         if not is_water_domain and len(chunks) == 0:
             return self._build_out_of_scope_response(query, language)
 
-        # 10. Fallback: Synthesize directly from retrieved RAG chunks
+        # 9. Fallback: Synthesize directly from retrieved RAG chunks
         return self._build_chunk_synthesis_response(query, chunks, language)
-
-    def _find_state_in_query(self, q_lower: str) -> Optional[Any]:
-        for s in STATE_METRICS:
-            state_name_lower = s.state.lower()
-            if re.search(r'\b' + re.escape(state_name_lower) + r'\b', q_lower):
-                return s
-        # Special alias mappings with word boundaries
-        if re.search(r'\b(mp|m\.p\.|madhya\s*pradesh)\b', q_lower):
-            return next((s for s in STATE_METRICS if s.state == "Madhya Pradesh"), None)
-        if re.search(r'\b(punjab)\b', q_lower):
-            return next((s for s in STATE_METRICS if s.state == "Punjab"), None)
-        if re.search(r'\b(rajasthan)\b', q_lower):
-            return next((s for s in STATE_METRICS if s.state == "Rajasthan"), None)
-        if "punjab" in q_lower:
-            return next((s for s in STATE_METRICS if s.state == "Punjab"), None)
-        if "rajasthan" in q_lower:
-            return next((s for s in STATE_METRICS if s.state == "Rajasthan"), None)
-        return None
 
     # ================= INTENT BUILDERS =================
 
@@ -318,7 +465,7 @@ class AIService:
                 f"आपके प्रश्न *'{query}'* से संबंधित आधिकारिक भूजल डेटा मेरे पास उपलब्ध नहीं है।\n\n"
                 "**आप मुझसे निम्नलिखित विषय पूछ सकते हैं:**\n"
                 "* भूजल पुनर्भरण क्या है और इसके क्या लाभ हैं?\n"
-                "* किसी राज्य (जैसे मध्य प्रदेश, पंजाब, राजस्थान) में भूजल की वर्तमान स्थिति।\n"
+                "* किसी शहर, जिले या राज्य (जैसे इंदौर, भोपाल, जयपुर, राजस्थान) में भूजल की वर्तमान स्थिति।\n"
                 "* IN-GRES में GIS की क्या भूमिका है?\n"
                 "* 2014 से 2024 तक भारत में भूजल के ऐतिहासिक रुझान।"
             )
@@ -328,7 +475,7 @@ class AIService:
             f"I do not possess verified data to answer: *'{query}'*.\n\n"
             "**Recommended inquiries you can explore:**\n"
             "* **Recharge Science:** *'What is groundwater recharge?'* or *'What are its benefits?'*\n"
-            "* **State & District Metrics:** *'What is the groundwater situation in Madhya Pradesh?'*\n"
+            "* **City & District Status:** *'Groundwater status of Indore'*, *'Groundwater status of Bhopal'*, or *'Jaipur'*\n"
             "* **System Architecture:** *'What is the role of GIS in IN-GRES?'*\n"
             "* **Historical Analytics:** *'Explain decadal groundwater trends from 2014 to 2024.'*"
         )
@@ -537,39 +684,6 @@ class AIService:
             "* Active implementation of community-led water budgeting under **Atal Bhujal Yojana** and **Jal Shakti Abhiyan** in water-stressed blocks."
         )
 
-    def _build_state_specific_response(self, state_metric: Any, lang: str) -> str:
-        s = state_metric
-        total_units = s.safe_units + s.semi_critical_units + s.critical_units + s.over_exploited_units + s.saline_units
-        if lang == "hi":
-            return (
-                f"### {s.state} भूजल संसाधन मूल्यांकन (CGWB 2024)\n\n"
-                f"केंद्रीय भूजल बोर्ड (CGWB) और IN-GRES के नवीनतम राष्ट्रीय मूल्यांकन के अनुसार, **{s.state}** का आधिकारिक भूजल विवरण निम्नलिखित है:\n\n"
-                f"* **वार्षिक भूजल पुनर्भरण:** {s.total_recharge_bcm} BCM (अरब घन मीटर)\n"
-                f"* **वार्षिक भूजल निष्कर्षण:** {s.total_extraction_bcm} BCM\n"
-                f"* **भूजल दोहन की स्थिति (Stage of Extraction):** **{s.stage_of_extraction_pct}%** (समग्र श्रेणी: **{s.dominant_category.value.title()}**)\n\n"
-                f"#### मूल्यांकन इकाइयों (ब्लॉकों) का वितरण (कुल {total_units} इकाइयाँ):\n"
-                f"* **सुरक्षित (Safe):** {s.safe_units} इकाइयाँ\n"
-                f"* **अर्ध-नाजुक (Semi-Critical):** {s.semi_critical_units} इकाइयाँ\n"
-                f"* **नाजुक (Critical):** {s.critical_units} इकाइयाँ\n"
-                f"* **अति-दोहित (Over-Exploited):** {s.over_exploited_units} इकाइयाँ\n"
-                f"* **लवणीय (Saline):** {s.saline_units} इकाइयाँ\n\n"
-                f"> **विश्लेषण:** विस्तृत ब्लॉकवार जलस्तर hydrographs और कुओं की जानकारी के लिए IN-GRES GIS मैप का उपयोग करें।"
-            )
-        return (
-            f"### Groundwater Assessment of {s.state} (CGWB 2024)\n\n"
-            f"According to the latest Central Ground Water Board (CGWB) and IN-GRES National Assessment, the hydrogeological status of **{s.state}** is as follows:\n\n"
-            f"* **Annual Groundwater Recharge:** **{s.total_recharge_bcm} BCM** (Billion Cubic Meters)\n"
-            f"* **Total Annual Extraction:** **{s.total_extraction_bcm} BCM**\n"
-            f"* **Stage of Ground Water Extraction:** **{s.stage_of_extraction_pct}%** (Category: **{s.dominant_category.value.title()}**)\n\n"
-            f"#### Assessment Units Categorization (Total: {total_units} units evaluated):\n"
-            f"* **Safe:** {s.safe_units} units\n"
-            f"* **Semi-Critical:** {s.semi_critical_units} units\n"
-            f"* **Critical:** {s.critical_units} units\n"
-            f"* **Over-Exploited:** {s.over_exploited_units} units\n"
-            f"* **Saline:** {s.saline_units} units\n\n"
-            f"> **Hydrogeological Insight:** For block-level hydrograph observation trends, zoom into {s.state} on the interactive IN-GRES GIS Map."
-        )
-
     def _build_chunk_synthesis_response(self, query: str, chunks: List[Dict[str, Any]], lang: str) -> str:
         """Synthesize answer directly from top retrieved chunks when intent is specialized."""
         if not chunks:
@@ -627,12 +741,6 @@ class AIService:
                 "How can groundwater recharge be improved?",
                 "What is the latest groundwater level today?",
                 "What is GIS?",
-            ]
-        elif bool(re.search(r'\b(madhya\s+pradesh|m\.?p\.?)\b', q_lower)):
-            return [
-                "What are the critical blocks in Indore and Ujjain?",
-                "What are the benefits of groundwater recharge?",
-                "What is the source of this answer?",
             ]
 
         return [
