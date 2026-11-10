@@ -26,6 +26,11 @@ yarn-error.log*
 .env
 .env.local
 .env.*.local
+**/.env
+**/.env.local
+**/.env.*.local
+frontend/.env
+frontend/.env.local
 
 # OS
 .DS_Store
