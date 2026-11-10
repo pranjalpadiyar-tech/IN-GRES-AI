@@ -11,6 +11,7 @@ export const LandingNav: React.FC = () => {
 
   const navLinks = [
     { label: 'Overview', to: '/' },
+    { label: '✦ Monograph Portfolio', to: '/portfolio' },
     { label: 'AI Assistant', to: '/chat' },
     { label: 'GIS Explorer', to: '/map' },
     { label: 'Analytics', to: '/analytics' },
