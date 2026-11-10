@@ -1,4 +1,5 @@
 import json
+import asyncio
 from datetime import datetime, timezone
 from typing import Optional
 from bson import ObjectId
@@ -59,7 +60,12 @@ async def send_chat_message(
         res = db.conversations.insert_one(conv_doc)
         conv_id = str(res.inserted_id)
 
-    # 2. Persist user message
+    # 2. Retrieve prior conversation history for contextual memory
+    history_cursor = db.messages.find({"conversation_id": conv_id}).sort("created_at", -1).limit(6)
+    history_docs = list(history_cursor)[::-1]
+    formatted_history = [{"role": m["role"], "content": m["content"]} for m in history_docs]
+
+    # 3. Persist new user message
     user_msg_doc = {
         "conversation_id": conv_id,
         "role": MessageRole.USER.value,
@@ -71,24 +77,20 @@ async def send_chat_message(
     }
     db.messages.insert_one(user_msg_doc)
 
-    # 3. Retrieve conversation history for contextual memory
-    history_cursor = db.messages.find({"conversation_id": conv_id}).sort("created_at", -1).limit(6)
-    history_docs = list(history_cursor)[::-1]
-    formatted_history = [{"role": m["role"], "content": m["content"]} for m in history_docs]
-
     # 4. If streaming requested:
     if chat_req.stream:
         async def event_generator():
-            full_response_text = ""
-            # Stream tokens
-            async for token in ai_service.generate_stream(chat_req.message, formatted_history, chat_req.language):
-                full_response_text += token
-                yield f"data: {json.dumps({'token': token})}\n\n"
-
-            # Retrieve citations
-            _, citations, follow_ups = await ai_service.generate_response(
+            # Generate grounded response once in a single pass
+            full_response_text, citations, follow_ups = await ai_service.generate_response(
                 chat_req.message, formatted_history, chat_req.language
             )
+
+            # Stream tokens smoothly to client
+            words = full_response_text.split(" ")
+            for i, word in enumerate(words):
+                chunk = word + (" " if i < len(words) - 1 else "")
+                yield f"data: {json.dumps({'token': chunk})}\n\n"
+                await asyncio.sleep(0.012)
 
             # Save assistant message
             asst_msg_doc = {
