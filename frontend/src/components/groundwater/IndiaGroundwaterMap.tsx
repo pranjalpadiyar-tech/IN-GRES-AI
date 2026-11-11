@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
   Filter,
   Layers,
@@ -109,22 +110,26 @@ export const IndiaGroundwaterMap: React.FC = () => {
   const envMapTilerKey = (import.meta.env.VITE_MAPTILER_API_KEY as string) || '';
   const envMapApiKey = (import.meta.env.VITE_MAP_API_KEY as string) || '';
   const envMapboxToken = (import.meta.env.VITE_MAPBOX_TOKEN as string) || '';
-  const envMapProvider = (import.meta.env.VITE_MAP_PROVIDER as MapProvider) || 'maptiler';
+  const envMapProvider = (import.meta.env.VITE_MAP_PROVIDER as MapProvider) || 'carto';
 
   // Map Provider & API Key State (loaded from env or localStorage)
-  const defaultProvider =
-    (localStorage.getItem('ingres_map_provider') as MapProvider) ||
-    envMapProvider ||
-    'maptiler';
+  const savedProvider = localStorage.getItem('ingres_map_provider') as MapProvider | null;
+  const savedKey = localStorage.getItem('ingres_map_api_key') || '';
+
+  // If saved provider is maptiler but no key exists, fallback gracefully to carto
+  const defaultProvider: MapProvider =
+    savedProvider === 'maptiler' && !savedKey && !envMapTilerKey
+      ? 'carto'
+      : savedProvider || envMapProvider || 'carto';
 
   const defaultApiKey =
-    localStorage.getItem('ingres_map_api_key') ||
+    savedKey ||
     (defaultProvider === 'maptiler' ? envMapTilerKey : '') ||
     envMapApiKey ||
     envMapboxToken ||
     '';
 
-  const defaultTheme = (localStorage.getItem('ingres_map_theme') as MapTheme) || 'streets';
+  const defaultTheme = (localStorage.getItem('ingres_map_theme') as MapTheme) || 'dark';
 
   const [provider, setProvider] = useState<MapProvider>(defaultProvider);
   const [apiKey, setApiKey] = useState<string>(defaultApiKey);
@@ -246,7 +251,16 @@ export const IndiaGroundwaterMap: React.FC = () => {
 
   // Initialize Leaflet Map
   useEffect(() => {
-    if (!mapContainerRef.current || mapInstanceRef.current) return;
+    if (!mapContainerRef.current) return;
+
+    // React 18 StrictMode Guard: cleanup existing map or lingering DOM state
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.remove();
+      mapInstanceRef.current = null;
+    }
+    if ((mapContainerRef.current as any)._leaflet_id) {
+      delete (mapContainerRef.current as any)._leaflet_id;
+    }
 
     // Center on India (lat: 22.5937, lng: 78.9629, zoom: 5)
     const map = L.map(mapContainerRef.current, {
@@ -298,8 +312,13 @@ export const IndiaGroundwaterMap: React.FC = () => {
     fetchStations();
 
     return () => {
-      map.remove();
-      mapInstanceRef.current = null;
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+      }
+      if (mapContainerRef.current && (mapContainerRef.current as any)._leaflet_id) {
+        delete (mapContainerRef.current as any)._leaflet_id;
+      }
     };
   }, []);
 
@@ -482,9 +501,9 @@ export const IndiaGroundwaterMap: React.FC = () => {
   const currentProviderConfig = PROVIDERS[provider];
 
   return (
-    <div className="relative w-full h-[calc(100vh-3.5rem)] flex flex-col md:flex-row bg-ocean-bg overflow-hidden animate-fade-in text-ink-primary">
+    <div className="relative w-full h-[calc(100vh-3.5rem)] flex flex-col md:flex-row bg-[#080909] overflow-hidden animate-fade-in text-[#e0e0d7]">
       {/* Top Filter Overlay */}
-      <div className="absolute top-3 left-3 right-3 sm:left-6 sm:right-auto z-[1000] flex flex-wrap items-center gap-2 bg-ocean-surface/92 backdrop-blur-md p-2 rounded-2xl border border-ocean-border shadow-floating max-w-full">
+      <div className="absolute top-3 left-3 right-3 sm:left-6 sm:right-auto z-[1000] flex flex-wrap items-center gap-2 bg-[#0c0d0d]/85 backdrop-blur-xl p-1.5 rounded-2xl sm:rounded-full border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.06)] max-w-full">
         {/* State Selector */}
         <select
           value={selectedState}
@@ -492,13 +511,13 @@ export const IndiaGroundwaterMap: React.FC = () => {
             setSelectedState(e.target.value);
             setSelectedCity('All');
           }}
-          className="px-3 py-1.5 rounded-xl bg-ocean-card border border-ocean-border text-ink-primary text-xs focus:outline-none focus:border-ocean-aqua/60"
+          className="px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] hover:border-white/20 text-[#e0e0d7] text-xs focus:outline-none focus:border-[#65d8e8]/60"
         >
-          <option value="All" className="bg-ocean-surface text-ink-primary">
+          <option value="All" className="bg-[#111312] text-[#e0e0d7]">
             All States & UTs ({uniqueStates.length})
           </option>
           {uniqueStates.map((st) => (
-            <option key={st} value={st} className="bg-ocean-surface text-ink-primary">
+            <option key={st} value={st} className="bg-[#111312] text-[#e0e0d7]">
               {st}
             </option>
           ))}
@@ -508,13 +527,13 @@ export const IndiaGroundwaterMap: React.FC = () => {
         <select
           value={selectedCity}
           onChange={(e) => setSelectedCity(e.target.value)}
-          className="px-3 py-1.5 rounded-xl bg-ocean-card border border-ocean-border text-ink-primary text-xs focus:outline-none focus:border-ocean-aqua/60"
+          className="px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] hover:border-white/20 text-[#e0e0d7] text-xs focus:outline-none focus:border-[#65d8e8]/60"
         >
-          <option value="All" className="bg-ocean-surface text-ink-primary">
+          <option value="All" className="bg-[#111312] text-[#e0e0d7]">
             All Cities ({availableCities.length})
           </option>
           {availableCities.map((city) => (
-            <option key={city} value={city} className="bg-ocean-surface text-ink-primary">
+            <option key={city} value={city} className="bg-[#111312] text-[#e0e0d7]">
               {city}
             </option>
           ))}
@@ -524,44 +543,44 @@ export const IndiaGroundwaterMap: React.FC = () => {
         <select
           value={selectedCategory}
           onChange={(e) => setSelectedCategory(e.target.value)}
-          className="px-3 py-1.5 rounded-xl bg-ocean-card border border-ocean-border text-ink-primary text-xs focus:outline-none focus:border-ocean-aqua/60"
+          className="px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] hover:border-white/20 text-[#e0e0d7] text-xs focus:outline-none focus:border-[#65d8e8]/60"
         >
-          <option value="All" className="bg-ocean-surface text-ink-primary">
+          <option value="All" className="bg-[#111312] text-[#e0e0d7]">
             All Categories
           </option>
-          <option value="SAFE" className="bg-ocean-surface text-ink-primary">
+          <option value="SAFE" className="bg-[#111312] text-[#e0e0d7]">
             Safe (&lt;70%)
           </option>
-          <option value="SEMI_CRITICAL" className="bg-ocean-surface text-ink-primary">
+          <option value="SEMI_CRITICAL" className="bg-[#111312] text-[#e0e0d7]">
             Semi-Critical (70-90%)
           </option>
-          <option value="CRITICAL" className="bg-ocean-surface text-ink-primary">
+          <option value="CRITICAL" className="bg-[#111312] text-[#e0e0d7]">
             Critical (90-100%)
           </option>
-          <option value="OVER_EXPLOITED" className="bg-ocean-surface text-ink-primary">
+          <option value="OVER_EXPLOITED" className="bg-[#111312] text-[#e0e0d7]">
             Over-Exploited (&gt;100%)
           </option>
-          <option value="SALINE" className="bg-ocean-surface text-ink-primary">
+          <option value="SALINE" className="bg-[#111312] text-[#e0e0d7]">
             Saline Affected
           </option>
         </select>
 
         {/* Area Search Input */}
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-2.5" />
+          <Search className="w-3.5 h-3.5 text-[#616162] absolute left-3 top-2" />
           <input
             type="text"
             placeholder="Search area/station..."
             value={areaSearch}
             onChange={(e) => setAreaSearch(e.target.value)}
-            className="pl-8 pr-3 py-1.5 rounded-xl bg-ocean-card border border-ocean-border text-ink-primary text-xs placeholder:text-ink-muted focus:outline-none focus:border-ocean-aqua/60 w-36 sm:w-44"
+            className="pl-8 pr-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] hover:border-white/20 text-[#e0e0d7] text-xs placeholder:text-[#616162] focus:outline-none focus:border-[#65d8e8]/60 w-36 sm:w-44"
           />
         </div>
 
         {/* Total Count Badge */}
-        <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-ocean-card/60 border border-ocean-border text-ink-secondary text-xs font-mono">
-          <span className="font-bold text-ocean-aqua">{filtered.length}</span>
-          <span className="text-[11px] text-ink-muted">stations</span>
+        <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.06] text-xs font-mono">
+          <span className="font-bold text-[#65d8e8]">{filtered.length}</span>
+          <span className="text-[11px] text-[#9b9b9b]">stations</span>
         </div>
 
         {/* Basemap Settings Button */}
@@ -571,14 +590,14 @@ export const IndiaGroundwaterMap: React.FC = () => {
             setInputKey(apiKey);
             setShowKeyModal(true);
           }}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors ${
+          className={`btn-tactile-secondary px-3 py-1.5 rounded-full text-xs font-medium gap-1.5 ${
             provider === 'maptiler' && !apiKey
-              ? 'border-amber-500/50 bg-amber-500/10 text-amber-300 animate-pulse'
-              : 'border-ocean-border bg-ocean-card hover:bg-ocean-elevated text-ink-secondary hover:text-ink-primary'
+              ? '!border-amber-500/50 !bg-amber-500/10 !text-amber-300 animate-pulse'
+              : ''
           }`}
           title="Basemap & MapTiler Key Configuration"
         >
-          <Settings className="w-3.5 h-3.5 text-ocean-aqua" />
+          <Settings className="w-3.5 h-3.5 text-[#65d8e8]" />
           <span className="hidden sm:inline">
             {provider === 'maptiler' ? 'MapTiler' : provider.toUpperCase()}
           </span>
@@ -767,7 +786,7 @@ export const IndiaGroundwaterMap: React.FC = () => {
               href={`/chat?query=Explain%20groundwater%20situation%20in%20${encodeURIComponent(
                 activeStation.city || activeStation.district
               )}%20${encodeURIComponent(activeStation.state)}`}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-ocean-aqua text-ocean-bg font-semibold text-xs transition hover:bg-ocean-aqua/90 shadow-subtle"
+              className="btn-tactile-aqua w-full py-2.5 px-3 rounded-full text-xs font-semibold"
             >
               <span>Ask AI About This Station</span>
               <Compass className="w-3.5 h-3.5" />
