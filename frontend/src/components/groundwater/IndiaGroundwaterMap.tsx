@@ -309,6 +309,13 @@ export const IndiaGroundwaterMap: React.FC = () => {
     markersLayerRef.current = markersLayer;
     mapInstanceRef.current = map;
 
+    // Invalidate map size after container settles in flex layout
+    setTimeout(() => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.invalidateSize();
+      }
+    }, 250);
+
     fetchStations();
 
     return () => {
@@ -381,6 +388,13 @@ export const IndiaGroundwaterMap: React.FC = () => {
 
   // Filter logic
   const filtered = stations.filter((s) => {
+    // Coordinate validity guard: discard stations with missing or non-numeric lat/lng
+    const lat = Number(s.latitude);
+    const lng = Number(s.longitude);
+    if (s.latitude == null || s.longitude == null || isNaN(lat) || isNaN(lng)) {
+      return false;
+    }
+
     const matchState =
       selectedState === 'All' || s.state.toLowerCase() === selectedState.toLowerCase();
     const cityVal = s.city || s.district;
@@ -419,44 +433,64 @@ export const IndiaGroundwaterMap: React.FC = () => {
     };
 
     filtered.forEach((st) => {
-      const color = getCategoryColor(st.category);
-      const marker = L.circleMarker([st.latitude, st.longitude], {
-        radius: 8,
-        fillColor: color,
-        color: '#FFFFFF',
-        weight: 1.5,
-        opacity: 0.9,
-        fillOpacity: 0.85,
-      });
+      try {
+        const lat = Number(st.latitude);
+        const lng = Number(st.longitude);
+        if (isNaN(lat) || isNaN(lng)) return;
 
-      const cityName = st.city || st.district;
-      const areaName = st.area || st.station_name;
+        const color = getCategoryColor(st.category);
+        const marker = L.circleMarker([lat, lng], {
+          radius: 8,
+          fillColor: color,
+          color: '#FFFFFF',
+          weight: 1.5,
+          opacity: 0.9,
+          fillOpacity: 0.85,
+        });
 
-      marker.bindTooltip(
-        `<div style="font-family: Inter, sans-serif; font-size: 11px; line-height: 1.4; color: #F4F1E8;">
-          <strong style="color: #F4F1E8;">${areaName}</strong><br/>
-          <span style="color: #A7B6B8;">${cityName}, ${st.state}</span><br/>
-          <span style="color: ${color}; font-weight: 600;">${st.category}</span> (${st.stage_of_extraction_pct}%)
-        </div>`,
-        { direction: 'top', offset: [0, -6] }
-      );
+        const cityName = st.city || st.district;
+        const areaName = st.area || st.station_name;
 
-      marker.on('click', () => {
-        setActiveStation(st);
-      });
+        marker.bindTooltip(
+          `<div style="font-family: Inter, sans-serif; font-size: 11px; line-height: 1.4; color: #F4F1E8;">
+            <strong style="color: #F4F1E8;">${areaName}</strong><br/>
+            <span style="color: #A7B6B8;">${cityName}, ${st.state}</span><br/>
+            <span style="color: ${color}; font-weight: 600;">${st.category}</span> (${st.stage_of_extraction_pct}%)
+          </div>`,
+          { direction: 'top', offset: [0, -6] }
+        );
 
-      marker.addTo(markersLayerRef.current!);
+        marker.on('click', () => {
+          setActiveStation(st);
+        });
+
+        marker.addTo(markersLayerRef.current!);
+      } catch (err) {
+        console.warn('Skipping marker with invalid coordinate:', st, err);
+      }
     });
 
     // If filtered to a specific single city or small group, auto pan
     if (selectedCity !== 'All' && filtered.length > 0) {
-      mapInstanceRef.current.flyTo([filtered[0].latitude, filtered[0].longitude], 10, {
-        duration: 1.2,
-      });
+      try {
+        const firstLat = Number(filtered[0].latitude);
+        const firstLng = Number(filtered[0].longitude);
+        if (!isNaN(firstLat) && !isNaN(firstLng)) {
+          mapInstanceRef.current.flyTo([firstLat, firstLng], 10, {
+            duration: 1.2,
+          });
+        }
+      } catch (e) {}
     } else if (selectedState !== 'All' && filtered.length > 0) {
-      mapInstanceRef.current.flyTo([filtered[0].latitude, filtered[0].longitude], 7, {
-        duration: 1.2,
-      });
+      try {
+        const firstLat = Number(filtered[0].latitude);
+        const firstLng = Number(filtered[0].longitude);
+        if (!isNaN(firstLat) && !isNaN(firstLng)) {
+          mapInstanceRef.current.flyTo([firstLat, firstLng], 7, {
+            duration: 1.2,
+          });
+        }
+      } catch (e) {}
     }
   }, [filtered, selectedState, selectedCity, selectedCategory]);
 
