@@ -180,7 +180,7 @@ class AIService:
         # -------------------------------------------------------------
         # STEP 1: Check for Location Intelligence Entity (Area, City, District, State, National)
         # -------------------------------------------------------------
-        location_entity = location_service.extract_location(query) or location_service.extract_location(search_query)
+        location_entity = location_service.extract_location(query, db) or location_service.extract_location(search_query, db)
         if location_entity:
             metrics = location_service.get_location_metrics(location_entity, db)
             citations: List[SourceCitation] = self._build_location_citations(metrics)

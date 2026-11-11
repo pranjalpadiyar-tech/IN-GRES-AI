@@ -39,6 +39,20 @@ interface Station {
   year: number;
 }
 
+export interface LocationSuggestion {
+  location_code: string;
+  location_name: string;
+  location_name_local?: string;
+  location_type: string;
+  state_name?: string;
+  district_name?: string;
+  subdistrict_name?: string;
+  pincode?: string;
+  latitude?: number;
+  longitude?: number;
+  disambiguation?: string;
+}
+
 type MapProvider = 'maptiler' | 'carto' | 'mapbox' | 'google' | 'osm';
 type MapTheme = 'streets' | 'dark' | 'satellite' | 'terrain';
 
@@ -105,6 +119,13 @@ export const IndiaGroundwaterMap: React.FC = () => {
   const [areaSearch, setAreaSearch] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [activeStation, setActiveStation] = useState<Station | null>(null);
+
+  // Master Geographical Database States
+  const [officialStates, setOfficialStates] = useState<{ state_name: string; district_count: number }[]>([]);
+  const [officialDistricts, setOfficialDistricts] = useState<{ district_name: string }[]>([]);
+  const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
+  const [activeLocationFilter, setActiveLocationFilter] = useState<LocationSuggestion | null>(null);
 
   // Read environment keys
   const envMapTilerKey = (import.meta.env.VITE_MAPTILER_API_KEY as string) || '';
@@ -386,6 +407,84 @@ export const IndiaGroundwaterMap: React.FC = () => {
     }
   };
 
+  // Fetch official States from Master Geographical Database
+  useEffect(() => {
+    api.get('/locations/states')
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length > 0) {
+          setOfficialStates(res.data);
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not load official states list', err);
+      });
+  }, []);
+
+  // Fetch official Districts whenever a State is selected
+  useEffect(() => {
+    if (selectedState && selectedState !== 'All') {
+      api.get(`/locations/districts?state_name=${encodeURIComponent(selectedState)}`)
+        .then((res) => {
+          if (Array.isArray(res.data)) {
+            setOfficialDistricts(res.data);
+          }
+        })
+        .catch(() => {
+          setOfficialDistricts([]);
+        });
+    } else {
+      setOfficialDistricts([]);
+    }
+  }, [selectedState]);
+
+  // Debounced search autocomplete for locations
+  useEffect(() => {
+    const q = areaSearch.trim();
+    if (!q || q.length < 2) {
+      setLocationSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      api.get(`/locations/search?q=${encodeURIComponent(q)}&limit=8`)
+        .then((res) => {
+          if (res.data?.results) {
+            setLocationSuggestions(res.data.results);
+            setShowSuggestions(true);
+          }
+        })
+        .catch(() => {});
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [areaSearch]);
+
+  const handleSelectSuggestion = (loc: LocationSuggestion) => {
+    setActiveLocationFilter(loc);
+    setShowSuggestions(false);
+    setAreaSearch(loc.location_name);
+    if (loc.state_name) {
+      setSelectedState(loc.state_name);
+    }
+    if (loc.district_name) {
+      setSelectedCity(loc.district_name);
+    }
+    if (loc.latitude && loc.longitude && mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([loc.latitude, loc.longitude], 11, { duration: 1.5 });
+    }
+  };
+
+  const handleClearLocationFilter = () => {
+    setActiveLocationFilter(null);
+    setAreaSearch('');
+    setSelectedState('All');
+    setSelectedCity('All');
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([22.5937, 78.9629], 5, { duration: 1.2 });
+    }
+  };
+
   // Filter logic
   const filtered = stations.filter((s) => {
     // Coordinate validity guard: discard stations with missing or non-numeric lat/lng
@@ -544,31 +643,35 @@ export const IndiaGroundwaterMap: React.FC = () => {
           onChange={(e) => {
             setSelectedState(e.target.value);
             setSelectedCity('All');
+            if (activeLocationFilter) setActiveLocationFilter(null);
           }}
           className="px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] hover:border-white/20 text-[#e0e0d7] text-xs focus:outline-none focus:border-[#65d8e8]/60"
         >
           <option value="All" className="bg-[#111312] text-[#e0e0d7]">
-            All States & UTs ({uniqueStates.length})
+            All States & UTs ({officialStates.length > 0 ? officialStates.length : uniqueStates.length})
           </option>
-          {uniqueStates.map((st) => (
+          {(officialStates.length > 0 ? officialStates.map(s => s.state_name) : uniqueStates).map((st) => (
             <option key={st} value={st} className="bg-[#111312] text-[#e0e0d7]">
               {st}
             </option>
           ))}
         </select>
 
-        {/* City Selector */}
+        {/* District / City Selector */}
         <select
           value={selectedCity}
-          onChange={(e) => setSelectedCity(e.target.value)}
+          onChange={(e) => {
+            setSelectedCity(e.target.value);
+            if (activeLocationFilter) setActiveLocationFilter(null);
+          }}
           className="px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] hover:border-white/20 text-[#e0e0d7] text-xs focus:outline-none focus:border-[#65d8e8]/60"
         >
           <option value="All" className="bg-[#111312] text-[#e0e0d7]">
-            All Cities ({availableCities.length})
+            {officialDistricts.length > 0 ? `Districts (${officialDistricts.length})` : `All Cities (${availableCities.length})`}
           </option>
-          {availableCities.map((city) => (
-            <option key={city} value={city} className="bg-[#111312] text-[#e0e0d7]">
-              {city}
+          {(officialDistricts.length > 0 ? officialDistricts.map(d => d.district_name) : availableCities).map((item) => (
+            <option key={item} value={item} className="bg-[#111312] text-[#e0e0d7]">
+              {item}
             </option>
           ))}
         </select>
@@ -599,16 +702,63 @@ export const IndiaGroundwaterMap: React.FC = () => {
           </option>
         </select>
 
-        {/* Area Search Input */}
+        {/* Area / Location Search with Autocomplete Dropdown */}
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-[#616162] absolute left-3 top-2" />
           <input
             type="text"
-            placeholder="Search area/station..."
+            placeholder="Search city, tehsil, village, pin..."
             value={areaSearch}
-            onChange={(e) => setAreaSearch(e.target.value)}
-            className="pl-8 pr-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] hover:border-white/20 text-[#e0e0d7] text-xs placeholder:text-[#616162] focus:outline-none focus:border-[#65d8e8]/60 w-36 sm:w-44"
+            onChange={(e) => {
+              setAreaSearch(e.target.value);
+              if (activeLocationFilter) setActiveLocationFilter(null);
+            }}
+            onFocus={() => {
+              if (locationSuggestions.length > 0) setShowSuggestions(true);
+            }}
+            className="pl-8 pr-7 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] hover:border-white/20 text-[#e0e0d7] text-xs placeholder:text-[#616162] focus:outline-none focus:border-[#65d8e8]/60 w-44 sm:w-56"
           />
+          {areaSearch && (
+            <button
+              onClick={handleClearLocationFilter}
+              className="absolute right-2 top-2 text-[#888] hover:text-white"
+              title="Clear search"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
+
+          {/* Autocomplete Suggestions Menu */}
+          {showSuggestions && locationSuggestions.length > 0 && (
+            <div className="absolute top-9 left-0 w-72 sm:w-80 bg-[#0e1010]/95 backdrop-blur-2xl border border-white/[0.1] rounded-2xl p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.8)] z-[2000] space-y-1 max-h-72 overflow-y-auto">
+              <div className="px-2.5 py-1 text-[10px] uppercase font-mono tracking-wider text-[#65d8e8] font-semibold border-b border-white/[0.06] flex items-center justify-between">
+                <span>Master Geography (1.1M+)</span>
+                <span className="text-[#888]">{locationSuggestions.length} matches</span>
+              </div>
+              {locationSuggestions.map((loc) => (
+                <button
+                  key={loc.location_code}
+                  type="button"
+                  onClick={() => handleSelectSuggestion(loc)}
+                  className="w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-white/[0.06] transition-colors flex items-start gap-2 group"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-[#65d8e8] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-medium text-white truncate">{loc.location_name}</span>
+                      <span className="text-[9px] uppercase px-1.5 py-0.2 rounded-full bg-white/[0.06] text-[#65d8e8] border border-white/[0.05] shrink-0">
+                        {loc.location_type}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-[#8e908f] truncate">
+                      {loc.disambiguation || `${loc.district_name || ''}, ${loc.state_name || ''}`}
+                      {loc.pincode ? ` • ${loc.pincode}` : ''}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Total Count Badge */}
@@ -677,6 +827,35 @@ export const IndiaGroundwaterMap: React.FC = () => {
             onClick={() => setDismissBanner(true)}
             className="text-ink-muted hover:text-ink-primary p-1"
             title="Dismiss"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Active Administrative Hierarchy Breadcrumb */}
+      {activeLocationFilter && (
+        <div className="absolute top-16 left-3 sm:left-6 z-[1000] flex items-center gap-2 bg-[#0c0d0d]/90 backdrop-blur-xl px-3.5 py-1.5 rounded-full border border-[#65d8e8]/30 shadow-[0_4px_20px_rgba(0,0,0,0.6)] animate-fade-in text-xs font-sans">
+          <Compass className="w-3.5 h-3.5 text-[#65d8e8]" />
+          <span className="text-[#888]">Hierarchy:</span>
+          <span className="text-[#aaa]">India</span>
+          <span className="text-[#555]">&gt;</span>
+          <span className="text-[#aaa]">{activeLocationFilter.state_name}</span>
+          {activeLocationFilter.district_name && (
+            <>
+              <span className="text-[#555]">&gt;</span>
+              <span className="text-[#aaa]">{activeLocationFilter.district_name}</span>
+            </>
+          )}
+          <span className="text-[#555]">&gt;</span>
+          <span className="font-semibold text-[#65d8e8]">{activeLocationFilter.location_name}</span>
+          <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-[#65d8e8]/10 text-[#65d8e8] border border-[#65d8e8]/20">
+            {activeLocationFilter.location_type}
+          </span>
+          <button
+            onClick={handleClearLocationFilter}
+            className="ml-1 text-[#888] hover:text-white p-0.5"
+            title="Reset to nationwide view"
           >
             <X className="w-3.5 h-3.5" />
           </button>

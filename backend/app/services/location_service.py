@@ -308,8 +308,8 @@ class LocationService:
 
         return None
 
-    def extract_location(self, query: str) -> Optional[LocationEntity]:
-        """Extract Indian location entities from query (Area -> City -> District -> State -> National)."""
+    def extract_location(self, query: str, db: Any = None) -> Optional[LocationEntity]:
+        """Extract Indian location entities from query (Area -> City -> District -> State -> National -> DB Master Lookup)."""
         if not query:
             return None
         q_lower = query.lower().strip()
@@ -409,6 +409,69 @@ class LocationService:
                     state=canonical_state,
                     raw_matched=state_key,
                 )
+
+        # Step 5.5: Master Database Resolution (Query MongoDB india_locations with 1.1M+ official entities)
+        try:
+            active_db = db
+            if active_db is None:
+                from app.core.database import get_db
+                active_db = get_db()
+
+            if active_db is not None:
+                raw_words = re.sub(r'[,.?!:;\'"()\[\]{}—–-]', ' ', query).strip().split()
+                # Stop words to filter out common conversational English/Hindi words
+                common_stops = {
+                    "what", "is", "the", "water", "level", "levels", "groundwater", "in", "at", "for", "of",
+                    "and", "tell", "me", "about", "show", "data", "status", "situation", "condition",
+                    "kya", "hai", "me", "mein", "ka", "ki", "ke", "pani", "jal", "batao", "bataiye", "kitna",
+                    "how", "much", "depth", "deep", "meter", "mbgl", "explore", "details", "give", "report"
+                }
+
+                candidates = []
+                # Check 3-word, 2-word, 1-word combinations
+                for n in (3, 2, 1):
+                    for i in range(len(raw_words) - n + 1):
+                        ngram = " ".join(raw_words[i:i+n]).strip()
+                        if len(ngram) >= 3 and ngram.lower() not in common_stops:
+                            candidates.append(ngram)
+
+                for cand in candidates:
+                    loc_doc = active_db.india_locations.find_one({
+                        "$or": [
+                            {"location_name_lower": cand.lower()},
+                            {"location_name_local": cand},
+                            {"location_code": cand.upper()},
+                            {"pincode": cand}
+                        ]
+                    })
+                    if loc_doc:
+                        ltype = loc_doc.get("location_type", "city")
+                        st_name = loc_doc.get("state_name")
+                        dt_name = loc_doc.get("district_name")
+                        sub_name = loc_doc.get("subdistrict_name")
+                        canonical_name = loc_doc.get("location_name", cand)
+
+                        if ltype in ("state", "union_territory"):
+                            level = LocationLevel.STATE
+                        elif ltype == "district":
+                            level = LocationLevel.DISTRICT
+                        elif ltype in ("city", "town"):
+                            level = LocationLevel.CITY
+                        else:
+                            level = LocationLevel.AREA
+
+                        return LocationEntity(
+                            level=level,
+                            country="India",
+                            state=st_name,
+                            district=dt_name,
+                            city=canonical_name if level == LocationLevel.CITY else (dt_name or canonical_name),
+                            area=canonical_name if level == LocationLevel.AREA else None,
+                            raw_matched=cand,
+                            disambiguation_note=f"Verified via Official LGD / Census Master Database ({ltype.replace('_', ' ').title()})"
+                        )
+        except Exception as e:
+            pass
 
         # Step 6: Specific unknown location inquiry
         loc_question_pattern = re.search(
