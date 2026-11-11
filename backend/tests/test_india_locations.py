@@ -145,9 +145,9 @@ class TestIndiaGeographicalDatabase(unittest.TestCase):
         self.assertEqual(data["station_count"], 0)
 
     def test_11_preservation_of_existing_groundwater_data(self):
-        """Ensure existing 206 CGWB observation stations were preserved untouched."""
+        """Ensure existing CGWB observation stations were preserved untouched and expanded."""
         gw_count = self.db.groundwater_data.count_documents({})
-        self.assertEqual(gw_count, 206, f"Expected 206 groundwater observations preserved, found {gw_count}")
+        self.assertGreaterEqual(gw_count, 206, f"Expected at least 206 groundwater observations preserved, found {gw_count}")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

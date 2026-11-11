@@ -36,12 +36,18 @@ class LocationMetrics(BaseModel):
     avg_post_monsoon: Optional[float] = None
     avg_fluctuation: Optional[float] = None
     avg_stage_of_extraction: Optional[float] = None
+    recharge_ham: Optional[float] = None
+    extraction_ham: Optional[float] = None
+    annual_extractable_ham: Optional[float] = None
+    reporting_year: Optional[int] = 2024
     category_distribution: Dict[str, int] = {}
     dominant_category: Optional[str] = None
     stations: List[Dict[str, Any]] = []
     state_metric: Optional[Dict[str, Any]] = None
     national_metric: Optional[Dict[str, Any]] = None
     provenance: str = "Central Ground Water Board (CGWB) & IN-GRES National Assessment 2024"
+    source_url: Optional[str] = None
+    source_document: Optional[str] = None
     parent_fallback_used: bool = False
     parent_fallback_message: Optional[str] = None
 
@@ -543,14 +549,18 @@ class LocationService:
             try:
                 query: Dict[str, Any] = {}
                 if entity.area:
+                    area_pattern = rf"\b{re.escape(entity.area)}\b"
                     query["$or"] = [
-                        {"area": {"$regex": re.escape(entity.area), "$options": "i"}},
-                        {"station_name": {"$regex": re.escape(entity.area), "$options": "i"}},
+                        {"area": {"$regex": area_pattern, "$options": "i"}},
+                        {"station_name": {"$regex": area_pattern, "$options": "i"}},
+                        {"village": {"$regex": f"^{re.escape(entity.area)}$", "$options": "i"}},
+                        {"block": {"$regex": f"^{re.escape(entity.area)}$", "$options": "i"}},
                     ]
                 elif entity.city:
                     query["$or"] = [
                         {"city": {"$regex": f"^{re.escape(entity.city)}$", "$options": "i"}},
                         {"district": {"$regex": f"^{re.escape(entity.city)}$", "$options": "i"}},
+                        {"area": {"$regex": re.escape(entity.city), "$options": "i"}},
                     ]
                 elif entity.district:
                     query["$or"] = [
@@ -562,11 +572,31 @@ class LocationService:
 
                 cursor = db.groundwater_data.find(query).sort("year", -1)
                 matching_stations = list(cursor)
+
+                # If no records found, try triggering dynamic acquisition
+                if not matching_stations and (entity.city or entity.district or entity.state):
+                    try:
+                        from app.services.groundwater_data_acquisition_service import groundwater_acquisition_service
+                        # Check catalog and import if available
+                        target_state = entity.state
+                        target_loc = entity.city or entity.district
+                        for meta in groundwater_acquisition_service.catalog:
+                            if (target_state and meta.get("state") and meta["state"].lower() == target_state.lower()) or meta.get("scope") == "major_cities":
+                                s_ok, rpath, _ = groundwater_acquisition_service.download_dataset(meta, db)
+                                if s_ok:
+                                    recs = groundwater_acquisition_service.parse_and_normalize_csv(rpath, meta)
+                                    groundwater_acquisition_service.import_records_to_mongodb(recs, meta, db)
+                        # Re-run query
+                        cursor = db.groundwater_data.find(query).sort("year", -1)
+                        matching_stations = list(cursor)
+                    except Exception as acq_err:
+                        logger.warning(f"Dynamic acquisition attempt notice: {acq_err}")
+
             except Exception as e:
                 print(f"[LocationService] MongoDB query notice: {e}")
                 matching_stations = []
 
-        # Local seed fallback if MongoDB is not yet seeded
+        # Local seed fallback if MongoDB query returned empty
         if not matching_stations:
             if entity.area:
                 area_clean = entity.area.lower()
@@ -598,11 +628,22 @@ class LocationService:
         parent_msg = None
         if entity.level == LocationLevel.AREA and len(matching_stations) == 0:
             parent_fallback_used = True
+            parent_loc_str = entity.district or entity.city or entity.state or "district"
             parent_msg = (
-                f"No dedicated CGWB observation station is currently positioned directly inside '{entity.area}'. "
-                f"Displaying groundwater records from the parent {entity.city or entity.district} cluster in {entity.state}."
+                f"Direct CGWB hydrograph well telemetry is not currently established directly inside the village/ward '{entity.area}'. "
+                f"Displaying verified groundwater assessment from the parent {parent_loc_str} administrative cluster in {entity.state}."
             )
-            if entity.city:
+            # Query parent district or city
+            if db is not None and (entity.district or entity.city):
+                p_query = {
+                    "$or": [
+                        {"district": {"$regex": f"^{re.escape(entity.district or entity.city)}$", "$options": "i"}},
+                        {"city": {"$regex": f"^{re.escape(entity.district or entity.city)}$", "$options": "i"}},
+                    ]
+                }
+                matching_stations = list(db.groundwater_data.find(p_query).sort("year", -1))
+
+            if not matching_stations and entity.city:
                 c_clean = entity.city.lower()
                 matching_stations = [
                     s for s in SEED_STATIONS
@@ -648,10 +689,19 @@ class LocationService:
         fluctuations = [s["fluctuation_mbgl"] for s in latest_stations if "fluctuation_mbgl" in s and s["fluctuation_mbgl"] is not None]
         extraction_stages = [s["stage_of_extraction_pct"] for s in latest_stations if "stage_of_extraction_pct" in s and s["stage_of_extraction_pct"] is not None]
 
+        # HAM and resource metrics
+        recharges = [s["recharge_ham"] for s in latest_stations if "recharge_ham" in s and s["recharge_ham"] is not None]
+        extractions = [s["extraction_ham"] for s in latest_stations if "extraction_ham" in s and s["extraction_ham"] is not None]
+        extractables = [s["annual_extractable_ham"] for s in latest_stations if "annual_extractable_ham" in s and s["annual_extractable_ham"] is not None]
+
         avg_pre = round(sum(pre_levels) / len(pre_levels), 2) if pre_levels else None
         avg_post = round(sum(post_levels) / len(post_levels), 2) if post_levels else None
         avg_fluc = round(sum(fluctuations) / len(fluctuations), 2) if fluctuations else None
         avg_stage = round(sum(extraction_stages) / len(extraction_stages), 2) if extraction_stages else None
+
+        tot_recharge = round(sum(recharges), 2) if recharges else None
+        tot_extraction = round(sum(extractions), 2) if extractions else None
+        tot_extractable = round(sum(extractables), 2) if extractables else None
 
         cat_dist: Dict[str, int] = {}
         for s in latest_stations:
@@ -659,6 +709,7 @@ class LocationService:
             cat_dist[cat] = cat_dist.get(cat, 0) + 1
 
         dom_cat = max(cat_dist.items(), key=lambda x: x[1])[0] if cat_dist else "SAFE"
+        lead_station = latest_stations[0] if latest_stations else {}
 
         return LocationMetrics(
             entity=entity,
@@ -668,11 +719,17 @@ class LocationService:
             avg_post_monsoon=avg_post,
             avg_fluctuation=avg_fluc,
             avg_stage_of_extraction=avg_stage,
+            recharge_ham=tot_recharge,
+            extraction_ham=tot_extraction,
+            annual_extractable_ham=tot_extractable,
+            reporting_year=lead_station.get("year", 2024),
             category_distribution=cat_dist,
             dominant_category=dom_cat,
             stations=latest_stations,
             state_metric=state_dict,
-            provenance="CGWB National Hydrograph Monitoring Stations & DWLR Telemetry 2024",
+            provenance=lead_station.get("data_source") or "Central Ground Water Board (CGWB) & IN-GRES National Telemetry Network",
+            source_url=lead_station.get("source_url"),
+            source_document=lead_station.get("source_document"),
             parent_fallback_used=parent_fallback_used,
             parent_fallback_message=parent_msg,
         )
@@ -785,23 +842,38 @@ class LocationService:
         for s in metrics.stations[:5]:
             st_name = s.get("station_name", "Monitoring Station")
             st_code = s.get("station_code") or s.get("station_id", "")
-            pre = s.get("pre_monsoon_mbgl", "N/A")
-            post = s.get("post_monsoon_mbgl", "N/A")
-            fluc = s.get("fluctuation_mbgl", "N/A")
+            pre = s.get("pre_monsoon_mbgl")
+            post = s.get("post_monsoon_mbgl")
+            fluc = s.get("fluctuation_mbgl")
             soe = s.get("stage_of_extraction_pct", "N/A")
             cat = s.get("category", "N/A")
-            basin = s.get("basin", "River Basin")
+            basin = s.get("basin", "India River Basin")
+            recharge = s.get("recharge_ham") or s.get("recharge_mcm")
+            extraction = s.get("extraction_ham") or s.get("extraction_mcm")
             
-            st_bullets_en.append(
-                f"* **{st_name}** (`{st_code}` | {basin}):\n"
-                f"  - Pre-Monsoon Depth: **{pre} mbgl** | Post-Monsoon Depth: **{post} mbgl** (Seasonal Rise: **{fluc} mbgl**)\n"
-                f"  - Extraction Stage: **{soe}%** | Classification: **{cat}**"
-            )
-            st_bullets_hi.append(
-                f"* **{st_name}** (`{st_code}` | बेसिन: {basin}):\n"
-                f"  - प्री-मानसून गहराई: **{pre} mbgl** | पोस्ट-मानसून गहराई: **{post} mbgl** (मौसमी सुधार: **{fluc} mbgl**)\n"
-                f"  - दोहन दर (Stage of Extraction): **{soe}%** | श्रेणी: **{cat}**"
-            )
+            if pre is not None:
+                st_bullets_en.append(
+                    f"* **{st_name}** (`{st_code}` | {basin}):\n"
+                    f"  - Pre-Monsoon Depth: **{pre} mbgl** | Post-Monsoon Depth: **{post or 'N/A'} mbgl** (Rise: **{fluc or 'N/A'} mbgl**)\n"
+                    f"  - Extraction Stage: **{soe}%** | Classification: **{cat}**"
+                )
+                st_bullets_hi.append(
+                    f"* **{st_name}** (`{st_code}` | बेसिन: {basin}):\n"
+                    f"  - प्री-मानसून गहराई: **{pre} mbgl** | पोस्ट-मानसून गहराई: **{post or 'N/A'} mbgl** (मौसमी सुधार: **{fluc or 'N/A'} mbgl**)\n"
+                    f"  - दोहन दर (Stage of Extraction): **{soe}%** | श्रेणी: **{cat}**"
+                )
+            else:
+                unit_str = "ham (हेक्टेयर-मीटर)" if s.get("recharge_ham") else "mcm"
+                st_bullets_en.append(
+                    f"* **{st_name}** (`{st_code}` | Assessment Unit):\n"
+                    f"  - Stage of GW Extraction: **{soe}%** | Classification: **{cat}**\n"
+                    f"  - Annual Recharge: **{recharge or 'N/A'}** {unit_str} | Annual Extraction: **{extraction or 'N/A'}** {unit_str}"
+                )
+                st_bullets_hi.append(
+                    f"* **{st_name}** (`{st_code}` | मूल्यांकन इकाई):\n"
+                    f"  - भूजल दोहन दर (Stage of Extraction): **{soe}%** | श्रेणी: **{cat}**\n"
+                    f"  - वार्षिक पुनर्भरण: **{recharge or 'N/A'}** {unit_str} | वार्षिक निष्कर्षण: **{extraction or 'N/A'}** {unit_str}"
+                )
 
         stations_str_en = "\n".join(st_bullets_en)
         stations_str_hi = "\n".join(st_bullets_hi)
@@ -815,37 +887,58 @@ class LocationService:
         disambiguation_en = f"\n> {entity.disambiguation_note}\n" if entity.disambiguation_note else ""
         disambiguation_hi = f"\n> {entity.disambiguation_note}\n" if entity.disambiguation_note else ""
 
+        source_link = f" [{metrics.source_document or 'Dataset'}]({metrics.source_url})" if metrics.source_url else ""
+
+        # Format observation summary
+        obs_lines_en = [
+            f"* **Stage of Ground Water Extraction:** **{metrics.avg_stage_of_extraction}%**",
+            f"* **Hydrogeological Classification:** **{metrics.dominant_category}** ({cat_summary_en})",
+        ]
+        obs_lines_hi = [
+            f"* **भूजल दोहन दर (Stage of Extraction):** **{metrics.avg_stage_of_extraction}%**",
+            f"* **समग्र वर्गीकरण श्रेणी (Category):** **{metrics.dominant_category}** ({cat_summary_hi})",
+        ]
+
+        if metrics.avg_pre_monsoon is not None:
+            obs_lines_en.insert(0, f"* **Pre-Monsoon Water Table Depth:** **{metrics.avg_pre_monsoon} mbgl** (meters below ground level)")
+            obs_lines_en.insert(1, f"* **Post-Monsoon Water Table Depth:** **{metrics.avg_post_monsoon or 'N/A'} mbgl**")
+            obs_lines_en.insert(2, f"* **Seasonal Monsoon Water Level Rise:** **{metrics.avg_fluctuation or 'N/A'} mbgl**")
+            obs_lines_hi.insert(0, f"* **प्री-मानसून जलस्तर गहराई:** **{metrics.avg_pre_monsoon} mbgl** (मीटर भूतल नीचे)")
+            obs_lines_hi.insert(1, f"* **पोस्ट-मानसून जलस्तर गहराई:** **{metrics.avg_post_monsoon or 'N/A'} mbgl**")
+            obs_lines_hi.insert(2, f"* **मानसून पुनर्भरण सुधार (Fluctuation):** **{metrics.avg_fluctuation or 'N/A'} mbgl**")
+
+        if metrics.recharge_ham is not None:
+            obs_lines_en.append(f"* **Total Annual Groundwater Recharge:** **{metrics.recharge_ham} ham** (Hectare-meters)")
+            obs_lines_en.append(f"* **Total Annual Groundwater Extraction:** **{metrics.extraction_ham or 'N/A'} ham**")
+            obs_lines_hi.append(f"* **कुल वार्षिक भूजल पुनर्भरण:** **{metrics.recharge_ham} ham** (हेक्टेयर-मीटर)")
+            obs_lines_hi.append(f"* **कुल वार्षिक भूजल निष्कर्षण:** **{metrics.extraction_ham or 'N/A'} ham**")
+
+        obs_str_en = "\n".join(obs_lines_en)
+        obs_str_hi = "\n".join(obs_lines_hi)
+
         if lang == "hi":
             return (
-                f"### {loc_title_hindi} ({loc_title_raw}) भूजल स्थिति एवं जलस्तर विवरण ({parent_info_hi})\n\n"
-                f"केंद्रीय भूजल बोर्ड (CGWB) और IN-GRES के नवीनतम निगरानी आंकड़ों (2024) के अनुसार **{loc_title_hindi}** का विवरण:\n\n"
+                f"### {loc_title_hindi} ({loc_title_raw}) भूजल स्थिति एवं संसाधन विवरण ({parent_info_hi})\n\n"
+                f"केंद्रीय भूजल बोर्ड (CGWB) और IN-GRES के नवीनतम आधिकारिक आंकड़ों ({metrics.reporting_year}) के अनुसार **{loc_title_hindi}** का विवरण:\n\n"
                 f"{disambiguation_hi}"
                 f"{fallback_note_hi}"
-                f"#### मुख्य जलवैज्ञानिक मापदंड (औसत):\n"
-                f"* **प्री-मानसून जलस्तर गहराई:** **{metrics.avg_pre_monsoon} mbgl** (मीटर भूतल नीचे)\n"
-                f"* **पोस्ट-मानसून जलस्तर गहराई:** **{metrics.avg_post_monsoon} mbgl**\n"
-                f"* **मानसून पुनर्भरण सुधार (Fluctuation):** **{metrics.avg_fluctuation} mbgl**\n"
-                f"* **भूजल दोहन दर (Stage of Extraction):** **{metrics.avg_stage_of_extraction}%**\n"
-                f"* **समग्र श्रेणी (Category):** **{metrics.dominant_category}** ({cat_summary_hi})\n\n"
-                f"#### सक्रिय CGWB निगरानी स्टेशन:\n"
+                f"#### मुख्य जलवैज्ञानिक मापदंड:\n"
+                f"{obs_str_hi}\n\n"
+                f"#### सक्रिय CGWB निगरानी एवं मूल्यांकन इकाइयाँ:\n"
                 f"{stations_str_hi}\n\n"
-                f"> **सत्यापित स्रोत:** {metrics.provenance}। जलस्तर 'मीटर भूतल नीचे' (mbgl) में दर्ज है।"
+                f"> **सत्यापित स्रोत:** {metrics.provenance}{source_link}। आकलन वर्ष: {metrics.reporting_year}।"
             )
 
         return (
             f"### Groundwater Status of {loc_title_raw} ({parent_info_en})\n\n"
-            f"According to the official Central Ground Water Board (CGWB) and IN-GRES National Telemetry Network (2024):\n\n"
+            f"According to the official Central Ground Water Board (CGWB) and IN-GRES National Telemetry Network ({metrics.reporting_year}):\n\n"
             f"{disambiguation_en}"
             f"{fallback_note_en}"
-            f"#### Key Hydrogeological Observations (Averages):\n"
-            f"* **Pre-Monsoon Water Table Depth:** **{metrics.avg_pre_monsoon} mbgl** (meters below ground level)\n"
-            f"* **Post-Monsoon Water Table Depth:** **{metrics.avg_post_monsoon} mbgl**\n"
-            f"* **Seasonal Monsoon Water Level Rise:** **{metrics.avg_fluctuation} mbgl**\n"
-            f"* **Stage of Ground Water Extraction:** **{metrics.avg_stage_of_extraction}%**\n"
-            f"* **Hydrogeological Classification:** **{metrics.dominant_category}** ({cat_summary_en})\n\n"
-            f"#### Active CGWB Observation Stations in this Cluster:\n"
+            f"#### Key Hydrogeological Observations & Metrics:\n"
+            f"{obs_str_en}\n\n"
+            f"#### Active CGWB Assessment Units & Monitoring Stations:\n"
             f"{stations_str_en}\n\n"
-            f"> **Verified Source:** {metrics.provenance}. All depths measured in meters below ground level (mbgl)."
+            f"> **Verified Source:** {metrics.provenance}{source_link}. Reporting Year: {metrics.reporting_year}."
         )
 
 location_service = LocationService()

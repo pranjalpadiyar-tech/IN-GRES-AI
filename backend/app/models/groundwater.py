@@ -108,3 +108,97 @@ class HistoricalLocationTrend(BaseModel):
     overall_trend: str  # "STABLE", "DEPLETING", "RECHARGING", "INSUFFICIENT_DATA"
     trend_description: str
     provenance: str
+
+class GroundwaterStationRecord(BaseModel):
+    station_id: str
+    station_code: str
+    station_name: str
+    state: str
+    district: str
+    block: Optional[str] = None
+    village: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    basin: Optional[str] = None
+    well_type: Optional[str] = "Dug Well / Tube Well / Piezometer"
+    depth_m: Optional[float] = None
+    is_active: bool = True
+    last_updated: Optional[str] = None
+
+class GroundwaterSourceRecord(BaseModel):
+    source_id: str
+    source_name: str
+    organization: str
+    url: str
+    dataset_version: str
+    publication_date: Optional[str] = None
+    data_type: str = "Resource Assessment & Water Level Observations"
+    coverage: str = "National / State / District / City"
+    verification_status: str = "VERIFIED"
+    last_checked: Optional[str] = None
+    is_active: bool = True
+
+class GroundwaterDownloadLogRecord(BaseModel):
+    download_id: str
+    source_name: str
+    url: str
+    file_name: str
+    file_format: str
+    file_size_bytes: int
+    sha256: str
+    download_timestamp: str
+    duration_seconds: float
+    status: str  # SUCCESS, FAILED, SKIPPED_UNCHANGED
+    error_message: Optional[str] = None
+
+class GroundwaterImportLogRecord(BaseModel):
+    import_id: str
+    dataset_name: str
+    source_file: str
+    source_url: str
+    reporting_year: int
+    records_parsed: int
+    records_imported: int
+    records_updated: int
+    records_skipped: int
+    records_failed: int
+    import_timestamp: str
+    duration_seconds: float
+    status: str  # SUCCESS, PARTIAL, FAILED
+    errors: List[str] = []
+
+class DistrictSummaryItem(BaseModel):
+    district: str
+    state: str
+    total_recharge_ham: Optional[float] = None
+    annual_extractable_ham: Optional[float] = None
+    total_extraction_ham: Optional[float] = None
+    irrigation_extraction_ham: Optional[float] = None
+    industrial_extraction_ham: Optional[float] = None
+    domestic_extraction_ham: Optional[float] = None
+    stage_of_extraction_pct: Optional[float] = None
+    category: str
+    reporting_year: int = 2024
+    station_count: int = 0
+    provenance: str
+
+class DistrictSummaryResponse(BaseModel):
+    state: str
+    reporting_year: int
+    total_districts: int
+    districts: List[DistrictSummaryItem]
+    over_exploited_count: int
+    critical_count: int
+    semi_critical_count: int
+    safe_count: int
+    avg_stage_of_extraction_pct: float
+    provenance: str
+
+class RefreshTriggerResponse(BaseModel):
+    success: bool
+    message: str
+    datasets_checked: int
+    datasets_downloaded: int
+    observations_imported: int
+    duration_seconds: float
+    timestamp: str

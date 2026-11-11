@@ -270,12 +270,16 @@ class AIService:
                 fluc = s.get("fluctuation_mbgl", "N/A")
                 soe = s.get("stage_of_extraction_pct", "N/A")
                 cat = s.get("category", "N/A")
+                yr = s.get("year", metrics.reporting_year or 2024)
+                src_url = s.get("source_url") or metrics.source_url or "https://cgwb.gov.in"
+                src_doc = s.get("source_document") or metrics.source_document or "CGWB Dynamic Ground Water Resources Assessment"
+                
                 citations.append(SourceCitation(
                     title=f"{st_name} ({st_code})",
-                    organization="Central Ground Water Board (CGWB) & NWIC Telemetry",
-                    page=s.get("year", 2024),
-                    url="https://indiawris.gov.in/",
-                    excerpt=f"Observation Station {st_name} ({dist}, {st}): Pre-monsoon {pre} mbgl, Post-monsoon {post} mbgl (Fluctuation {fluc} mbgl). Stage of Extraction: {soe}%, Category: {cat}."
+                    organization="Central Ground Water Board (CGWB) & Ministry of Jal Shakti",
+                    page=yr,
+                    url=src_url,
+                    excerpt=f"{src_doc}: Station {st_name} ({dist}, {st}) [{yr}]. Extraction Stage: {soe}%, Category: {cat}, Pre-monsoon Depth: {pre} mbgl."
                 ))
         elif metrics.state_metric:
             sm = metrics.state_metric
@@ -288,7 +292,7 @@ class AIService:
             ))
         elif metrics.national_metric:
             citations.append(SourceCitation(
-                title="Dynamic Ground Water Resources Assessment of India (2023-2024)",
+                title="Dynamic Ground Water Resources Assessment of India (2024)",
                 organization="Central Ground Water Board (CGWB), Ministry of Jal Shakti",
                 page=14,
                 url="https://cgwb.gov.in/en/ground-water-assessment",
@@ -355,12 +359,17 @@ class AIService:
             f"- Disambiguation: {entity.disambiguation_note or 'None'}\n"
             f"- Fallback Note: {metrics.parent_fallback_message or 'None'}\n\n"
             f"CGWB DATABASE RECORDS:\n"
+            f"- Reporting Year: {metrics.reporting_year}\n"
             f"- Total Stations Found: {metrics.station_count}\n"
             f"- Average Pre-Monsoon Depth: {metrics.avg_pre_monsoon} mbgl\n"
             f"- Average Post-Monsoon Depth: {metrics.avg_post_monsoon} mbgl\n"
             f"- Average Seasonal Fluctuation: {metrics.avg_fluctuation} mbgl\n"
             f"- Average Stage of Extraction: {metrics.avg_stage_of_extraction}%\n"
+            f"- Total Annual Recharge: {metrics.recharge_ham} ham\n"
+            f"- Total Annual Extraction: {metrics.extraction_ham} ham\n"
             f"- Dominant Category: {metrics.dominant_category}\n"
+            f"- Official Data Source: {metrics.provenance}\n"
+            f"- Source URL: {metrics.source_url or 'https://cgwb.gov.in'}\n"
             f"- Station Observations:\n{stations_text}\n"
         )
 

@@ -14,6 +14,8 @@ from app.models.groundwater import (
     DatasetImportResponse,
     LocationComparisonResponse,
     HistoricalLocationTrend,
+    DistrictSummaryResponse,
+    RefreshTriggerResponse,
 )
 from app.services.groundwater_service import (
     NATIONAL_SUMMARY,
@@ -22,6 +24,7 @@ from app.services.groundwater_service import (
     SEED_STATIONS,
     groundwater_service,
 )
+from app.services.groundwater_data_acquisition_service import groundwater_acquisition_service
 from app.services.ingestion_service import ingestion_service
 
 router = APIRouter(prefix="/groundwater", tags=["Groundwater Intelligence"])
@@ -278,4 +281,111 @@ def export_groundwater_csv(
         content=csv_data,
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=in_gres_groundwater_verified_data.csv"}
+    )
+
+@router.get("/districts-summary", response_model=DistrictSummaryResponse)
+def get_districts_summary(
+    state: str = Query(..., description="Indian State name (e.g. 'Madhya Pradesh', 'Rajasthan', 'Gujarat')"),
+    db = Depends(get_db)
+):
+    """
+    Retrieve district-wise groundwater extraction stages, resource availability,
+    and categorizations for all districts in a specified state.
+    """
+    return groundwater_service.get_districts_summary(state, db)
+
+@router.get("/states-summary")
+def get_states_summary(db = Depends(get_db)):
+    """
+    Retrieve nationwide state-level groundwater availability and stage of extraction
+    summary covering all 28 states and 8 Union Territories.
+    """
+    return groundwater_service.get_all_states_summary(db)
+
+@router.get("/sources")
+def get_groundwater_sources(
+    is_active: Optional[bool] = None,
+    limit: int = Query(50, ge=1, le=100),
+    db = Depends(get_db)
+):
+    """
+    List all registered official groundwater datasets, source URLs, publication dates,
+    and verification provenance in MongoDB.
+    """
+    query: dict = {}
+    if is_active is not None:
+        query["is_active"] = is_active
+    cursor = db.groundwater_sources.find(query).limit(limit)
+    sources = []
+    for doc in cursor:
+        doc.pop("_id", None)
+        sources.append(doc)
+    return {"count": len(sources), "sources": sources}
+
+@router.get("/stations")
+def get_groundwater_stations(
+    state: Optional[str] = None,
+    district: Optional[str] = None,
+    limit: int = Query(200, ge=1, le=1000),
+    db = Depends(get_db)
+):
+    """
+    Query official CGWB monitoring stations and assessment units master collection.
+    """
+    query: dict = {}
+    if state and state != "All":
+        query["state"] = {"$regex": f"^{state}$", "$options": "i"}
+    if district and district != "All":
+        query["district"] = {"$regex": f"^{district}$", "$options": "i"}
+    cursor = db.groundwater_stations.find(query).limit(limit)
+    stations = []
+    for doc in cursor:
+        doc.pop("_id", None)
+        stations.append(doc)
+    return {"count": len(stations), "stations": stations}
+
+@router.get("/downloads")
+def get_groundwater_downloads(
+    limit: int = Query(50, ge=1, le=100),
+    db = Depends(get_db)
+):
+    """
+    Retrieve history of downloaded datasets, file checksums, download durations, and statuses.
+    """
+    cursor = db.groundwater_download_logs.find().sort("download_timestamp", -1).limit(limit)
+    logs = []
+    for doc in cursor:
+        doc.pop("_id", None)
+        logs.append(doc)
+    return {"count": len(logs), "downloads": logs}
+
+@router.get("/imports")
+def get_groundwater_imports(
+    limit: int = Query(50, ge=1, le=100),
+    db = Depends(get_db)
+):
+    """
+    Retrieve history of ETL parsing, record validation, and MongoDB import executions.
+    """
+    cursor = db.groundwater_import_logs.find().sort("import_timestamp", -1).limit(limit)
+    logs = []
+    for doc in cursor:
+        doc.pop("_id", None)
+        logs.append(doc)
+    return {"count": len(logs), "imports": logs}
+
+@router.post("/refresh", response_model=RefreshTriggerResponse)
+def trigger_groundwater_refresh(db = Depends(get_db)):
+    """
+    Execute on-demand discovery, download, and refresh of official CGWB groundwater datasets.
+    """
+    report = groundwater_acquisition_service.run_full_acquisition_pipeline(db)
+    return RefreshTriggerResponse(
+        success=True,
+        message="Groundwater dataset discovery, download, and ingestion pipeline executed successfully.",
+        datasets_checked=report.get("datasets_discovered", 0),
+        datasets_downloaded=report.get("datasets_downloaded", 0),
+        observations_imported=report.get("records_imported_new", 0) + report.get("records_updated", 0),
+        duration_seconds=report.get("duration_seconds", 0.0),
+        timestamp=report.get("timestamp", ""),
     )

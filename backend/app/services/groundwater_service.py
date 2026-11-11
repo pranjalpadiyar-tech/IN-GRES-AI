@@ -8,6 +8,8 @@ from app.models.groundwater import (
     GroundwaterSummaryResponse,
     LocationComparisonResponse,
     HistoricalLocationTrend,
+    DistrictSummaryItem,
+    DistrictSummaryResponse,
 )
 from app.services.seed_data import SEED_STATIONS
 
@@ -414,5 +416,114 @@ class GroundwaterService:
             f"> **Key Finding:** {trend.trend_description}\n\n"
             f"> **Verified Source:** {trend.provenance}. All measurements in meters below ground level (mbgl)."
         )
+
+    def get_districts_summary(self, state_name: str, db: Any = None) -> DistrictSummaryResponse:
+        """
+        Retrieve district-wise groundwater availability, extraction and categorization summary for a given state.
+        Uses verified records in MongoDB.
+        """
+        clean_state = state_name.strip()
+        clean_state = REVERSE_HINDI_NAMES.get(clean_state, clean_state)
+
+        districts_data: List[DistrictSummaryItem] = []
+        if db is not None:
+            # Query district-level records for this state
+            recs = list(db.groundwater_data.find({
+                "state": {"$regex": f"^{re.escape(clean_state)}$", "$options": "i"},
+                "district": {"$ne": None}
+            }).sort("district", 1))
+
+            # Deduplicate by district, picking latest year
+            district_map: Dict[str, Dict[str, Any]] = {}
+            for r in recs:
+                d_name = r.get("district")
+                if not d_name or d_name.lower().startswith("total"):
+                    continue
+                if d_name not in district_map or r.get("year", 0) > district_map[d_name].get("year", 0):
+                    district_map[d_name] = r
+
+            for d_name, r in sorted(district_map.items()):
+                soe = r.get("stage_of_extraction_pct")
+                cat = r.get("category") or "SAFE"
+                item = DistrictSummaryItem(
+                    district=d_name,
+                    state=r.get("state") or clean_state,
+                    total_recharge_ham=r.get("recharge_ham"),
+                    annual_extractable_ham=r.get("annual_extractable_ham"),
+                    total_extraction_ham=r.get("extraction_ham"),
+                    irrigation_extraction_ham=r.get("irrigation_extraction_ham"),
+                    industrial_extraction_ham=r.get("industrial_extraction_ham"),
+                    domestic_extraction_ham=r.get("domestic_extraction_ham"),
+                    stage_of_extraction_pct=soe,
+                    category=cat,
+                    reporting_year=r.get("year", 2024),
+                    station_count=1,
+                    provenance=r.get("data_source") or "Central Ground Water Board (CGWB)",
+                )
+                districts_data.append(item)
+
+        oe_count = sum(1 for d in districts_data if d.category == "OVER_EXPLOITED")
+        crit_count = sum(1 for d in districts_data if d.category == "CRITICAL")
+        sc_count = sum(1 for d in districts_data if d.category == "SEMI_CRITICAL")
+        safe_count = sum(1 for d in districts_data if d.category == "SAFE")
+        valid_soes = [d.stage_of_extraction_pct for d in districts_data if d.stage_of_extraction_pct is not None]
+        avg_soe = round(sum(valid_soes) / len(valid_soes), 2) if valid_soes else 0.0
+
+        return DistrictSummaryResponse(
+            state=clean_state,
+            reporting_year=districts_data[0].reporting_year if districts_data else 2024,
+            total_districts=len(districts_data),
+            districts=districts_data,
+            over_exploited_count=oe_count,
+            critical_count=crit_count,
+            semi_critical_count=sc_count,
+            safe_count=safe_count,
+            avg_stage_of_extraction_pct=avg_soe,
+            provenance="Central Ground Water Board (CGWB) & IN-GRES National Telemetry Network",
+        )
+
+    def get_all_states_summary(self, db: Any = None) -> List[Dict[str, Any]]:
+        """
+        Aggregate state-level groundwater extraction stages, total recharge, and categorization
+        across all 28 states and 8 Union Territories from MongoDB.
+        """
+        if db is not None:
+            # Query state-level records
+            state_recs = list(db.groundwater_data.find({
+                "district": None,
+                "city": None,
+                "state": {"$ne": None}
+            }).sort("state", 1))
+
+            if state_recs:
+                summaries = []
+                for sr in state_recs:
+                    st = sr.get("state")
+                    if not st:
+                        continue
+                    summaries.append({
+                        "state": st,
+                        "recharge_ham": sr.get("recharge_ham"),
+                        "extraction_ham": sr.get("extraction_ham"),
+                        "stage_of_extraction_pct": sr.get("stage_of_extraction_pct"),
+                        "category": sr.get("category", "SAFE"),
+                        "year": sr.get("year", 2024),
+                        "provenance": sr.get("data_source", "CGWB National Assessment"),
+                    })
+                return summaries
+
+        # Fallback to STATE_METRICS
+        return [
+            {
+                "state": sm.state,
+                "recharge_bcm": sm.total_recharge_bcm,
+                "extraction_bcm": sm.total_extraction_bcm,
+                "stage_of_extraction_pct": sm.stage_of_extraction_pct,
+                "category": sm.dominant_category.value,
+                "year": 2024,
+                "provenance": "Central Ground Water Board (CGWB) Dynamic Assessment",
+            }
+            for sm in STATE_METRICS
+        ]
 
 groundwater_service = GroundwaterService()

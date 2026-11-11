@@ -77,7 +77,32 @@ class DatabaseManager:
             db.groundwater_data.create_index([("observation_date", DESCENDING)])
             db.groundwater_data.create_index([("latitude", ASCENDING), ("longitude", ASCENDING)])
 
-            # Groundwater Import History
+            # Groundwater Stations Master Collection
+            db.groundwater_stations.create_index([("station_id", ASCENDING)], unique=True)
+            db.groundwater_stations.create_index([("station_code", ASCENDING)])
+            db.groundwater_stations.create_index([("station_name", ASCENDING)])
+            db.groundwater_stations.create_index([("state", ASCENDING), ("district", ASCENDING)])
+            db.groundwater_stations.create_index([("block", ASCENDING)])
+
+            # Groundwater Sources Registry
+            db.groundwater_sources.create_index([("source_id", ASCENDING)], unique=True)
+            db.groundwater_sources.create_index([("source_name", ASCENDING)])
+            db.groundwater_sources.create_index([("url", ASCENDING)])
+            db.groundwater_sources.create_index([("organization", ASCENDING)])
+
+            # Groundwater Download Logs
+            db.groundwater_download_logs.create_index([("download_id", ASCENDING)], unique=True)
+            db.groundwater_download_logs.create_index([("download_timestamp", DESCENDING)])
+            db.groundwater_download_logs.create_index([("url", ASCENDING)])
+            db.groundwater_download_logs.create_index([("status", ASCENDING)])
+
+            # Groundwater Import Logs
+            db.groundwater_import_logs.create_index([("import_id", ASCENDING)], unique=True)
+            db.groundwater_import_logs.create_index([("import_timestamp", DESCENDING)])
+            db.groundwater_import_logs.create_index([("dataset_name", ASCENDING)])
+            db.groundwater_import_logs.create_index([("status", ASCENDING)])
+
+            # Groundwater Import History (legacy compatibility)
             db.dataset_imports.create_index([("timestamp", DESCENDING)])
 
             # Audit logs
