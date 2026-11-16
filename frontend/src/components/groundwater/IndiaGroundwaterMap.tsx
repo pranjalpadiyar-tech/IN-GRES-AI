@@ -65,7 +65,7 @@ const DEFAULT_MAP_STATIONS: Station[] = [
 export const IndiaGroundwaterMap: React.FC = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
-  const currentTileLayerRef = useRef<L.TileLayer | null>(null);
+  const currentTileLayerRef = useRef<L.Layer | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
 
   const [stations, setStations] = useState<Station[]>([]);
@@ -83,7 +83,7 @@ export const IndiaGroundwaterMap: React.FC = () => {
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
   const [activeLocationFilter, setActiveLocationFilter] = useState<LocationSuggestion | null>(null);
 
-  // Basemap Theme Management (100% key-free, high-performance GIS basemaps)
+  // Basemap Theme Management (100% key-free, high-performance ESRI GIS basemaps)
   const defaultTheme = (localStorage.getItem('ingres_map_theme') as MapTheme) || 'dark';
   const [theme, setTheme] = useState<MapTheme>(defaultTheme);
 
@@ -95,45 +95,65 @@ export const IndiaGroundwaterMap: React.FC = () => {
   };
 
   // Helper to build high-performance tile layer based on theme (zero watermark, zero API key requirement)
-  const createTileLayer = (th: MapTheme): L.TileLayer => {
+  // Powered completely by open ESRI ArcGIS World services without CartoDB or MapTiler key restrictions
+  const createTileLayer = (th: MapTheme): L.Layer => {
     // 1) True Satellite Imagery (ESRI World Imagery - Free, high-res aerial view)
     if (th === 'satellite') {
       return L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         {
           attribution:
-            '&copy; Esri &mdash; National Geographic, Esri, DeLorme, NAVTEQ, UNEP-WCMC, USGS, NASA, ESA, METI, NRCAN, GEBCO, NOAA, iPC',
-          maxZoom: 19,
+            '&copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+          maxZoom: 18,
           crossOrigin: true,
         }
       );
     }
 
-    // 2) Detailed Streets / Terrain (CartoDB Voyager - Free, crisp vector-like street map)
-    if (th === 'streets' || th === 'terrain') {
+    // 2) Detailed Streets (ESRI World Street Map - Free, crisp vector-like street map)
+    if (th === 'streets') {
       return L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?v=cgwb3',
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
         {
           attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/" target="_blank" rel="noopener noreferrer">CARTO</a>',
-          subdomains: 'abcd',
-          maxZoom: 19,
+            'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, TomTom',
+          maxZoom: 18,
           crossOrigin: true,
         }
       );
     }
 
-    // 3) Default Obsidian Dark Matter (CartoDB Dark Matter - Seamless match for Obsidian Carbon UI #080909)
-    return L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?v=cgwb3',
+    // 3) Terrain / Topography (ESRI World Topo Map)
+    if (th === 'terrain') {
+      return L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution:
+            'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ, TomTom, Intermap, iPC, USGS, FAO, NPS, NRCAN',
+          maxZoom: 18,
+          crossOrigin: true,
+        }
+      );
+    }
+
+    // 4) Default Obsidian Dark Canvas (ESRI World Dark Gray Base + Reference Labels)
+    const darkBase = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
       {
         attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/" target="_blank" rel="noopener noreferrer">CARTO</a>',
-        subdomains: 'abcd',
-        maxZoom: 19,
+          '&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS User Community',
+        maxZoom: 16,
         crossOrigin: true,
       }
     );
+    const darkRef = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 16,
+        crossOrigin: true,
+      }
+    );
+    return L.layerGroup([darkBase, darkRef]);
   };
 
   // Initialize Leaflet Map
