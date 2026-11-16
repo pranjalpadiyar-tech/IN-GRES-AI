@@ -148,6 +148,12 @@ export const IndiaGroundwaterMap: React.FC = () => {
 
   // Initialize Leaflet Map
   useEffect(() => {
+    // Cleanup any stale provider or key from localStorage
+    try {
+      localStorage.removeItem('ingres_map_provider');
+      localStorage.removeItem('ingres_map_api_key');
+    } catch (e) {}
+
     if (!mapContainerRef.current) return;
 
     // React 18 StrictMode Guard: cleanup existing map or lingering DOM state
