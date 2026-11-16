@@ -83,72 +83,62 @@ export const IndiaGroundwaterMap: React.FC = () => {
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
   const [activeLocationFilter, setActiveLocationFilter] = useState<LocationSuggestion | null>(null);
 
-  // Official user-configured map API key integrated into the platform
-  const CONFIGURED_MAP_KEY = 'sk-nry-DwcwgPydrM2bnXJdrQagm18yJsm-VTJsFwO6Jpt1Hd0';
-
-  // Read environment keys
-  const envMapTilerKey = (import.meta.env.VITE_MAPTILER_API_KEY as string) || CONFIGURED_MAP_KEY;
-  const envMapApiKey = (import.meta.env.VITE_MAP_API_KEY as string) || CONFIGURED_MAP_KEY;
-  const apiKey = envMapTilerKey || envMapApiKey || CONFIGURED_MAP_KEY;
-
+  // Basemap Theme Management (100% key-free, high-performance GIS basemaps)
   const defaultTheme = (localStorage.getItem('ingres_map_theme') as MapTheme) || 'dark';
   const [theme, setTheme] = useState<MapTheme>(defaultTheme);
 
-  // Helper to build high-performance tile layer based on theme and API key
-  const createTileLayer = (th: MapTheme, key: string): L.TileLayer => {
-    // If a valid MapTiler Cloud public key (without sk-) is present, use MapTiler
-    if (key && !key.startsWith('sk-') && key.length >= 15) {
-      let styleId = 'streets-v4';
-      if (th === 'dark') styleId = 'basic-v2-dark';
-      else if (th === 'satellite') styleId = 'hybrid';
-      else if (th === 'terrain') styleId = 'topo-v2';
+  const handleThemeChange = (newTheme: MapTheme) => {
+    setTheme(newTheme);
+    try {
+      localStorage.setItem('ingres_map_theme', newTheme);
+    } catch (e) {}
+  };
 
-      const layer = L.tileLayer(
-        `https://api.maptiler.com/maps/${styleId}/256/{z}/{x}/{y}.png?key=${key}`,
+  // Helper to build high-performance tile layer based on theme (zero watermark, zero API key requirement)
+  const createTileLayer = (th: MapTheme): L.TileLayer => {
+    // 1) True Satellite Imagery (ESRI World Imagery - Free, high-res aerial view)
+    if (th === 'satellite') {
+      return L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         {
           attribution:
-            '&copy; <a href="https://www.maptiler.com/" target="_blank" rel="noopener noreferrer">MapTiler</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
-          maxZoom: 20,
+            '&copy; Esri &mdash; National Geographic, Esri, DeLorme, NAVTEQ, UNEP-WCMC, USGS, NASA, ESA, METI, NRCAN, GEBCO, NOAA, iPC',
+          maxZoom: 19,
           crossOrigin: true,
         }
       );
-
-      layer.on('tileerror', () => {
-        if (mapInstanceRef.current && currentTileLayerRef.current) {
-          try {
-            mapInstanceRef.current.removeLayer(currentTileLayerRef.current);
-            const fallbackLayer = L.tileLayer(
-              'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-              {
-                attribution: '&copy; OpenStreetMap &copy; CARTO',
-                subdomains: 'abcd',
-                maxZoom: 19,
-              }
-            );
-            fallbackLayer.addTo(mapInstanceRef.current);
-            currentTileLayerRef.current = fallbackLayer;
-          } catch (e) {
-            console.error('Tile fallback error', e);
-          }
-        }
-      });
-
-      return layer;
     }
 
-    // Default fast, resilient CartoDB basemap matching obsidian dark theme or voyager
-    const style = th === 'streets' ? 'rastertiles/voyager' : 'dark_all';
-    return L.tileLayer(`https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png`, {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>',
-      subdomains: 'abcd',
-      maxZoom: 19,
-    });
+    // 2) Detailed Streets / Terrain (CartoDB Voyager - Free, crisp vector-like street map)
+    if (th === 'streets' || th === 'terrain') {
+      return L.tileLayer(
+        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?v=cgwb3',
+        {
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/" target="_blank" rel="noopener noreferrer">CARTO</a>',
+          subdomains: 'abcd',
+          maxZoom: 19,
+          crossOrigin: true,
+        }
+      );
+    }
+
+    // 3) Default Obsidian Dark Matter (CartoDB Dark Matter - Seamless match for Obsidian Carbon UI #080909)
+    return L.tileLayer(
+      'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?v=cgwb3',
+      {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/" target="_blank" rel="noopener noreferrer">CARTO</a>',
+        subdomains: 'abcd',
+        maxZoom: 19,
+        crossOrigin: true,
+      }
+    );
   };
 
   // Initialize Leaflet Map
   useEffect(() => {
-    // Cleanup any stale provider or key from localStorage
+    // Purge any stale legacy keys or provider overrides from browser storage
     try {
       localStorage.removeItem('ingres_map_provider');
       localStorage.removeItem('ingres_map_api_key');
@@ -173,7 +163,7 @@ export const IndiaGroundwaterMap: React.FC = () => {
       maxZoom: 18,
     });
 
-    const initialTileLayer = createTileLayer(theme, apiKey);
+    const initialTileLayer = createTileLayer(theme);
     initialTileLayer.addTo(map);
     currentTileLayerRef.current = initialTileLayer;
 
@@ -209,10 +199,10 @@ export const IndiaGroundwaterMap: React.FC = () => {
       mapInstanceRef.current.removeLayer(currentTileLayerRef.current);
     }
 
-    const newLayer = createTileLayer(theme, apiKey);
+    const newLayer = createTileLayer(theme);
     newLayer.addTo(mapInstanceRef.current);
     currentTileLayerRef.current = newLayer;
-  }, [theme, apiKey]);
+  }, [theme]);
 
   const fetchStations = async () => {
     setLoading(true);
@@ -563,6 +553,43 @@ export const IndiaGroundwaterMap: React.FC = () => {
         <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.06] text-xs font-mono">
           <span className="font-bold text-[#65d8e8]">{filtered.length}</span>
           <span className="text-[11px] text-[#9b9b9b]">stations</span>
+        </div>
+
+        {/* Basemap Style Switcher */}
+        <div className="flex items-center gap-1 p-0.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-xs">
+          <button
+            type="button"
+            onClick={() => handleThemeChange('dark')}
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all ${
+              theme === 'dark'
+                ? 'bg-[#65d8e8]/20 text-[#65d8e8] border border-[#65d8e8]/40 shadow-sm'
+                : 'text-[#8e908f] hover:text-[#e0e0d7]'
+            }`}
+          >
+            Dark
+          </button>
+          <button
+            type="button"
+            onClick={() => handleThemeChange('streets')}
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all ${
+              theme === 'streets'
+                ? 'bg-[#65d8e8]/20 text-[#65d8e8] border border-[#65d8e8]/40 shadow-sm'
+                : 'text-[#8e908f] hover:text-[#e0e0d7]'
+            }`}
+          >
+            Streets
+          </button>
+          <button
+            type="button"
+            onClick={() => handleThemeChange('satellite')}
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all ${
+              theme === 'satellite'
+                ? 'bg-[#65d8e8]/20 text-[#65d8e8] border border-[#65d8e8]/40 shadow-sm'
+                : 'text-[#8e908f] hover:text-[#e0e0d7]'
+            }`}
+          >
+            Satellite
+          </button>
         </div>
       </div>
 
