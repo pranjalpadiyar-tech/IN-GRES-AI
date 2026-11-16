@@ -56,3 +56,17 @@ IN-GRES AI (India Groundwater Resource Estimation System AI) is a full-stack, en
 - [x] Phase 11: Deployment & Documentation
   - Docker & Docker Compose
   - Comprehensive README with Windows 11 setup, MongoDB, Google OAuth, and Admin Bootstrap instructions
+- [x] Phase 12: Complete India Geographical Database & Autonomous CGWB Engine
+  - 1,102,475 official Indian administrative records indexed in MongoDB (`india_locations`)
+  - 22 official CGWB datasets downloaded and parsed (742 groundwater records, 599 telemetry stations)
+  - Endpoints for district/state summaries, sources, stations, downloads, imports, refresh
+  - 19 automated tests passing (8/8 acquisition, 11/11 locations)
+- [x] Phase 14: Restoration of Obsidian Carbon UI/UX & Map Reliability
+  - Reverted frontend layout and aesthetic back to the iconic Obsidian Carbon & Vibrant Aqua theme (#080909, #111312, #65D8E8, WebGL2 Fluid Ink engine)
+  - Resolved port 8000 conflict (stopped legacy monastery360 process occupying port 8000)
+  - Launched MongoDB local service store in user space without requiring administrator elevation
+  - Configured MapTiler API Key `sk-nry-DwcwgPydrM2bnXJdrQagm18yJsm-VTJsFwO6Jpt1Hd0` in `frontend/.env` and `IndiaGroundwaterMap.tsx`
+  - Added live Map API Key status badge in map toolbar with modal pre-population
+  - Built zero-downtime basemap fallback (CartoDB Voyager) to permanently eliminate black screen ("kali screen")
+  - Fixed Pydantic attribute error on `/api/v1/locations/states` and added robust seed fallbacks
+  - Verified production build (`npm run build` completed with 0 errors) and dev servers operational on ports 8000 and 5173

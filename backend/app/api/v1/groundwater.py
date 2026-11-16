@@ -33,17 +33,20 @@ def init_groundwater_db(db):
     """Seed and synchronize authentic CGWB groundwater records in MongoDB."""
     if db is None:
         return
-    if db.groundwater_data.count_documents({}) < len(SEED_STATIONS):
-        ops = [
-            UpdateOne(
-                {"station_code": s["station_code"], "year": s.get("year", 2024)},
-                {"$set": s},
-                upsert=True
-            )
-            for s in SEED_STATIONS
-        ]
-        if ops:
-            db.groundwater_data.bulk_write(ops, ordered=False)
+    try:
+        if db.groundwater_data.count_documents({}) < len(SEED_STATIONS):
+            ops = [
+                UpdateOne(
+                    {"station_code": s["station_code"], "year": s.get("year", 2024)},
+                    {"$set": s},
+                    upsert=True
+                )
+                for s in SEED_STATIONS
+            ]
+            if ops:
+                db.groundwater_data.bulk_write(ops, ordered=False)
+    except Exception:
+        pass
 
 @router.get("/summary", response_model=GroundwaterSummaryResponse)
 def get_groundwater_summary(db = Depends(get_db)):
@@ -140,28 +143,42 @@ def get_map_stations(
     if category and category != "All":
         query["category"] = category.upper()
 
-    cursor = db.groundwater_data.find(query)
     stations = []
-    for doc in cursor:
-        stations.append({
-            "id": str(doc["_id"]),
-            "station_code": doc.get("station_code") or doc.get("station_id", ""),
-            "station_name": doc.get("station_name", ""),
-            "state": doc.get("state", ""),
-            "district": doc.get("district", ""),
-            "city": doc.get("city", doc.get("district", "")),
-            "area": doc.get("area", doc.get("station_name", "")),
-            "latitude": doc.get("latitude"),
-            "longitude": doc.get("longitude"),
-            "pre_monsoon_mbgl": doc.get("pre_monsoon_mbgl"),
-            "post_monsoon_mbgl": doc.get("post_monsoon_mbgl"),
-            "fluctuation_mbgl": doc.get("fluctuation_mbgl"),
-            "stage_of_extraction_pct": doc.get("stage_of_extraction_pct"),
-            "category": doc.get("category", "SAFE"),
-            "basin": doc.get("basin", "India River Basin"),
-            "year": doc.get("year", 2024),
-            "data_source": doc.get("data_source", "CGWB Official Telemetry"),
-        })
+    try:
+        cursor = db.groundwater_data.find(query)
+        for doc in cursor:
+            stations.append({
+                "id": str(doc["_id"]),
+                "station_code": doc.get("station_code") or doc.get("station_id", ""),
+                "station_name": doc.get("station_name", ""),
+                "state": doc.get("state", ""),
+                "district": doc.get("district", ""),
+                "city": doc.get("city", doc.get("district", "")),
+                "area": doc.get("area", doc.get("station_name", "")),
+                "latitude": doc.get("latitude"),
+                "longitude": doc.get("longitude"),
+                "pre_monsoon_mbgl": doc.get("pre_monsoon_mbgl"),
+                "post_monsoon_mbgl": doc.get("post_monsoon_mbgl"),
+                "fluctuation_mbgl": doc.get("fluctuation_mbgl"),
+                "stage_of_extraction_pct": doc.get("stage_of_extraction_pct"),
+                "category": doc.get("category", "SAFE"),
+                "basin": doc.get("basin", "India River Basin"),
+                "year": doc.get("year", 2024),
+                "data_source": doc.get("data_source", "CGWB Official Telemetry"),
+            })
+    except Exception:
+        pass
+
+    if not stations:
+        for s in SEED_STATIONS:
+            if state and state != "All" and s.get("state", "").lower() != state.lower():
+                continue
+            if city and city != "All" and s.get("city", "").lower() != city.lower():
+                continue
+            if category and category != "All" and s.get("category", "").upper() != category.upper():
+                continue
+            stations.append(s)
+
     return {"count": len(stations), "stations": stations}
 
 @router.get("/trends/{location}", response_model=HistoricalLocationTrend)

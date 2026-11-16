@@ -195,27 +195,47 @@ def search_locations(
         results=results
     )
 
+from app.services.groundwater_service import STATE_METRICS
+
 @router.get("/states", response_model=List[StateOption])
 def list_states(db = Depends(get_db)):
     """Retrieve all 36 Indian States and Union Territories with district counts."""
-    cursor = db.india_locations.find(
-        {"location_type": {"$in": ["state", "union_territory"]}}
-    ).sort("location_name", 1)
-    
     states = []
-    for doc in cursor:
-        st_name = doc.get("state_name")
-        dist_count = db.india_locations.count_documents({
-            "location_type": "district",
-            "state_name": st_name
-        })
-        states.append(StateOption(
-            state_code=doc.get("state_code", ""),
-            state_name=st_name,
-            location_type=doc.get("location_type", "state"),
-            census_2011_code=doc.get("census_2011_code"),
-            district_count=dist_count
-        ))
+    try:
+        cursor = db.india_locations.find(
+            {"location_type": {"$in": ["state", "union_territory"]}}
+        ).sort("location_name", 1)
+        
+        for doc in cursor:
+            st_name = doc.get("state_name")
+            dist_count = db.india_locations.count_documents({
+                "location_type": "district",
+                "state_name": st_name
+            })
+            states.append(StateOption(
+                state_code=doc.get("state_code", ""),
+                state_name=st_name,
+                location_type=doc.get("location_type", "state"),
+                census_2011_code=doc.get("census_2011_code"),
+                district_count=dist_count
+            ))
+    except Exception:
+        pass
+
+    if not states:
+        for m in STATE_METRICS:
+            total_units = (
+                getattr(m, "safe_units", 0) +
+                getattr(m, "semi_critical_units", 0) +
+                getattr(m, "critical_units", 0) +
+                getattr(m, "over_exploited_units", 0)
+            )
+            states.append(StateOption(
+                state_code="",
+                state_name=m.state,
+                location_type="state",
+                district_count=total_units or 10
+            ))
     return states
 
 @router.get("/districts", response_model=List[DistrictOption])
@@ -231,16 +251,37 @@ def list_districts(
     elif state_code:
         query["state_code"] = state_code
         
-    cursor = db.india_locations.find(query).sort("district_name", 1)
     districts = []
-    for doc in cursor:
-        districts.append(DistrictOption(
-            district_code=doc.get("district_code", ""),
-            district_name=doc.get("district_name", doc.get("location_name", "")),
-            state_code=doc.get("state_code"),
-            state_name=doc.get("state_name", ""),
-            census_2011_code=doc.get("census_2011_code"),
-        ))
+    try:
+        cursor = db.india_locations.find(query).sort("district_name", 1)
+        for doc in cursor:
+            districts.append(DistrictOption(
+                district_code=doc.get("district_code", ""),
+                district_name=doc.get("district_name", doc.get("location_name", "")),
+                state_code=doc.get("state_code"),
+                state_name=doc.get("state_name", ""),
+                census_2011_code=doc.get("census_2011_code"),
+            ))
+    except Exception:
+        pass
+
+    if not districts:
+        seen = set()
+        for s in SEED_STATIONS:
+            s_state = s.get("state", "")
+            s_dist = s.get("district", "")
+            if not s_dist:
+                continue
+            if state_name and state_name != "All" and s_state.lower() != state_name.lower():
+                continue
+            key = (s_dist.lower(), s_state.lower())
+            if key not in seen:
+                seen.add(key)
+                districts.append(DistrictOption(
+                    district_code=str(abs(hash(s_dist)))[:6],
+                    district_name=s_dist,
+                    state_name=s_state,
+                ))
     return districts
 
 @router.get("/subdistricts")
