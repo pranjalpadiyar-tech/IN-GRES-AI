@@ -2,9 +2,9 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Start Backend (FastAPI)",
+      "label": "1. Start MongoDB",
       "type": "shell",
-      "command": "cd backend; .\\.venv\\Scripts\\Activate.ps1; uvicorn app.main:app --reload --port 8000",
+      "command": "mongod --dbpath backend/data/db_store --bind_ip 127.0.0.1 --port 27017",
       "problemMatcher": [],
       "isBackground": true,
       "presentation": {
@@ -14,7 +14,19 @@
       }
     },
     {
-      "label": "Start Frontend (Vite)",
+      "label": "2. Start Backend (FastAPI)",
+      "type": "shell",
+      "command": "cd backend; .venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
+      "problemMatcher": [],
+      "isBackground": true,
+      "presentation": {
+        "group": "servers",
+        "reveal": "always",
+        "panel": "new"
+      }
+    },
+    {
+      "label": "3. Start Frontend (Vite)",
       "type": "shell",
       "command": "cd frontend; npm run dev",
       "problemMatcher": [],
@@ -28,8 +40,9 @@
     {
       "label": "Run IN-GRES AI (Full Stack)",
       "dependsOn": [
-        "Start Backend (FastAPI)",
-        "Start Frontend (Vite)"
+        "1. Start MongoDB",
+        "2. Start Backend (FastAPI)",
+        "3. Start Frontend (Vite)"
       ],
       "group": {
         "kind": "build",
