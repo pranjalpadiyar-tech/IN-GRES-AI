@@ -3,8 +3,11 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "dev": "concurrently -n \"BACKEND,FRONTEND\" -c \"cyan,magenta\" \"cd backend && .venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000\" \"cd frontend && npm run dev\"",
-    "start": "concurrently -n \"BACKEND,FRONTEND\" -c \"cyan,magenta\" \"cd backend && .venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000\" \"cd frontend && npm run dev\""
+    "mongo": "powershell -Command \"if (-not (Get-NetTCPConnection -LocalPort 27017 -ErrorAction SilentlyContinue)) { mongod --dbpath backend/data/db_store --bind_ip 127.0.0.1 --port 27017 } else { Write-Host 'MongoDB is already running on port 27017.' }\"",
+    "backend": "cd backend && .venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
+    "frontend": "cd frontend && npm run dev",
+    "dev": "concurrently -n \"MONGO,BACKEND,FRONTEND\" -c \"yellow,cyan,green\" \"npm run mongo\" \"npm run backend\" \"npm run frontend\"",
+    "start": "npm run dev"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
