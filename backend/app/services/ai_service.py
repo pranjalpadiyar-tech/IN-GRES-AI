@@ -13,6 +13,11 @@ from app.services.groundwater_service import (
 )
 from app.services.location_service import location_service, LocationEntity, LocationMetrics, LocationLevel
 from app.services.multi_source_service import multi_source_service
+from app.services.multilingual_content import (
+    get_intent_response,
+    get_follow_ups,
+    SUPPORTED_INDIAN_LANGUAGES,
+)
 from app.models.conversation import SourceCitation
 
 INDIAN_LANGUAGE_MAP = {
@@ -26,39 +31,57 @@ INDIAN_LANGUAGE_MAP = {
 }
 
 # Detection rules for scripts and language keywords
+# PRIORITY 1: Explicit language keywords in prompt (Latin & Native scripts)
 LANGUAGE_DETECTION_RULES = [
-    # Unicode script ranges
-    (re.compile(r'[\u0980-\u09FF]'), "bn"),  # Bengali / Assamese
-    (re.compile(r'[\u0C00-\u0C7F]'), "te"),  # Telugu
-    (re.compile(r'[\u0B80-\u0BFF]'), "ta"),  # Tamil
-    (re.compile(r'[\u0A80-\u0AFF]'), "gu"),  # Gujarati
-    (re.compile(r'[\u0C80-\u0CFF]'), "kn"),  # Kannada
-    (re.compile(r'[\u0D00-\u0D7F]'), "ml"),  # Malayalam
-    (re.compile(r'[\u0A00-\u0A7F]'), "pa"),  # Punjabi (Gurmukhi)
-    (re.compile(r'[\u0B00-\u0B7F]'), "or"),  # Odia
-    (re.compile(r'[\u0600-\u06FF]'), "ur"),  # Urdu (Arabic-Persian)
-    # Devanagari with Marathi dialect markers
-    (re.compile(r'(म्हणजे|काय|सांगा|कसे|झाले|आहे|नाही|पाणी|माहिती|[\u0933])'), "mr"),
-    (re.compile(r'[\u0900-\u097F]'), "hi"),  # Devanagari default (Hindi)
+    # Explicit Marathi phrases & script
+    (re.compile(r'\b(marathi|marati|marathit|marathi\s+me|marathi\s+mein|marathi\s+madhe|in\s+marathi|मराठी|मराठीत|मराठी\s+मध्ये)\b', re.IGNORECASE), "mr"),
 
-    # Explicit phrases in Latin/Roman script
-    (re.compile(r'\b(bengali|bangla|in\s+bengali|in\s+bangla|banglay)\b', re.IGNORECASE), "bn"),
-    (re.compile(r'\b(telugu|in\s+telugu|telugulo)\b', re.IGNORECASE), "te"),
-    (re.compile(r'\b(tamil|in\s+tamil|tamizhil)\b', re.IGNORECASE), "ta"),
-    (re.compile(r'\b(marathi|in\s+marathi|marathit)\b', re.IGNORECASE), "mr"),
-    (re.compile(r'\b(gujarati|in\s+gujarati|gujaratin)\b', re.IGNORECASE), "gu"),
-    (re.compile(r'\b(kannada|in\s+kannada|kannadadalli)\b', re.IGNORECASE), "kn"),
-    (re.compile(r'\b(malayalam|in\s+malayalam|malayalathil)\b', re.IGNORECASE), "ml"),
-    (re.compile(r'\b(punjabi|in\s+punjabi|punjabich)\b', re.IGNORECASE), "pa"),
-    (re.compile(r'\b(odia|oriya|in\s+odia|in\s+oriya)\b', re.IGNORECASE), "or"),
-    (re.compile(r'\b(urdu|in\s+urdu|urdu\s+mein)\b', re.IGNORECASE), "ur"),
+    # Explicit Gujarati phrases & script (handles 'gujrati' misspelling as well)
+    (re.compile(r'\b(gujarati|gujrati|gujarathi|gujaratin|gujarati\s+me|gujrati\s+me|gujarati\s+ma|gujrati\s+ma|in\s+gujarati|in\s+gujrati|ગુજરાતી|ગુજરાતીમાં)\b', re.IGNORECASE), "gu"),
+
+    # Explicit Bengali phrases & script
+    (re.compile(r'\b(bengali|bangla|bengla|banglay|bangla\s+te|bangla\s+me|in\s+bengali|in\s+bangla|বাংলা|বাংলায়)\b', re.IGNORECASE), "bn"),
+
+    # Explicit Telugu phrases & script
+    (re.compile(r'\b(telugu|telegu|telugulo|telugu\s+me|telugulo\s+cheppandi|in\s+telugu|తెలుగు|తెలుగులో)\b', re.IGNORECASE), "te"),
+
+    # Explicit Tamil phrases & script
+    (re.compile(r'\b(tamil|tamizh|tamizhil|tamilil|tamil\s+me|in\s+tamil|in\s+tamizh|தமிழ்|தமிழில்)\b', re.IGNORECASE), "ta"),
+
+    # Explicit Kannada phrases & script
+    (re.compile(r'\b(kannada|kanada|kannadalli|kannadadalli|kannada\s+me|in\s+kannada|ಕನ್ನಡ|ಕನ್ನಡದಲ್ಲಿ)\b', re.IGNORECASE), "kn"),
+
+    # Explicit Punjabi phrases & script
+    (re.compile(r'\b(punjabi|panjabi|punjabich|punjabi\s+vich|punjabi\s+me|in\s+punjabi|ਪੰਜਾਬੀ|ਪੰਜਾਬੀ\s+ਵਿੱਚ)\b', re.IGNORECASE), "pa"),
+
+    # Explicit Hindi phrases & script
+    (re.compile(r'\b(hindi|hindee|in\s+hindi|simple\s+hindi|hindi\s+me|hindi\s+mein|shuddh\s+hindi|हिन्दी|हिंदी|हिन्दी\s+में|हिंदी\s+में)\b', re.IGNORECASE), "hi"),
+
+    # Explicit Malayalam, Odia, Urdu, English
+    (re.compile(r'\b(malayalam|in\s+malayalam|malayalathil|മലയാളം)\b', re.IGNORECASE), "ml"),
+    (re.compile(r'\b(odia|oriya|in\s+odia|in\s+oriya|ଓଡ଼ିଆ)\b', re.IGNORECASE), "or"),
+    (re.compile(r'\b(urdu|in\s+urdu|urdu\s+mein|اردو)\b', re.IGNORECASE), "ur"),
+    (re.compile(r'\b(english|in\s+english|angrezi|angrezi\s+me)\b', re.IGNORECASE), "en"),
     (re.compile(r'\b(assamese|in\s+assamese)\b', re.IGNORECASE), "as"),
     (re.compile(r'\b(sanskrit|in\s+sanskrit)\b', re.IGNORECASE), "sa"),
-    (re.compile(r'\b(hindi|in\s+hindi|simple\s+hindi|hindi\s+me|hindi\s+mein|shuddh\s+hindi)\b', re.IGNORECASE), "hi"),
     (re.compile(r'\b(spanish|español|in\s+spanish)\b', re.IGNORECASE), "es"),
     (re.compile(r'\b(french|français|in\s+french)\b', re.IGNORECASE), "fr"),
     (re.compile(r'\b(german|deutsch|in\s+german)\b', re.IGNORECASE), "de"),
-    (re.compile(r'\b(english|in\s+english)\b', re.IGNORECASE), "en"),
+
+    # PRIORITY 2: Unicode script ranges when user types natively
+    (re.compile(r'[\u0A80-\u0AFF]'), "gu"),  # Gujarati script
+    (re.compile(r'[\u0980-\u09FF]'), "bn"),  # Bengali / Assamese script
+    (re.compile(r'[\u0C00-\u0C7F]'), "te"),  # Telugu script
+    (re.compile(r'[\u0B80-\u0BFF]'), "ta"),  # Tamil script
+    (re.compile(r'[\u0C80-\u0CFF]'), "kn"),  # Kannada script
+    (re.compile(r'[\u0A00-\u0A7F]'), "pa"),  # Punjabi (Gurmukhi script)
+    (re.compile(r'[\u0D00-\u0D7F]'), "ml"),  # Malayalam script
+    (re.compile(r'[\u0B00-\u0B7F]'), "or"),  # Odia script
+    (re.compile(r'[\u0600-\u06FF]'), "ur"),  # Urdu (Arabic-Persian script)
+
+    # PRIORITY 3: Devanagari dialect check (Marathi keywords vs default Hindi)
+    (re.compile(r'(म्हणजे|काय|सांगा|सांग|कसे|झाले|आहे|नाही|पाणी|माहिती|भूजल|पातळी|[\u0933])'), "mr"),
+    (re.compile(r'[\u0900-\u097F]'), "hi"),  # Devanagari default (Hindi)
 ]
 
 class AIService:
@@ -309,6 +332,55 @@ class AIService:
                 f"पास के क्षेत्रों की तुलना में {loc} की क्या स्थिति है?",
                 f"IN-GRES GIS नक्शे पर {loc} के कुओं की स्थिति देखें।",
             ]
+        elif language == "mr":
+            return [
+                f"{loc} मधील भूजल पातळीत सुधारणा करण्यासाठी कोणते उपाय प्रभावी ठरतील?",
+                f"{loc} मधील जलभृत (aquifers) ची वैशिष्ट्ये काय आहेत?",
+                f"जवळच्या तालुक्यांच्या तुलनेत {loc} ची भूजल स्थिती कशी आहे?",
+                f"IN-GRES GIS नकाशावर {loc} मधील विहिरींची स्थिती तपासा.",
+            ]
+        elif language == "gu":
+            return [
+                f"{loc} માં જળ સ્તર સુધારવા કયા પગલાં લઈ શકાય?",
+                f"{loc} ના ભૂગર્ભ જળ ભંડારોની મુખ્ય લાક્ષણિકતાઓ શું છે?",
+                f"આસપાસના વિસ્તારોની સરખામણીમાં {loc} ની સ્થિતિ કેવી છે?",
+                f"IN-GRES GIS નકશા પર {loc} ના કૂવાઓનું સ્થાન જુઓ.",
+            ]
+        elif language == "bn":
+            return [
+                f"{loc}-এ ভূগর্ভস্থ জলের স্তর বৃদ্ধির জন্য কী কী ব্যবস্থা নেওয়া যেতে পারে?",
+                f"{loc}-এর জলস্তরের প্রধান বৈশিষ্ট্য কী?",
+                f"নিকটবর্তী অঞ্চলের তুলনায় {loc}-এর জলের স্থিতি কেমন?",
+                f"IN-GRES GIS মানচিত্রে {loc}-এর তথ্য দেখুন।",
+            ]
+        elif language == "te":
+            return [
+                f"{loc} లో భూగర్భ జలాల స్థాయిని పెంచడానికి ఏ చర్యలు అవసరం?",
+                f"{loc} పరిధిలోని ప్రధాన జలవనరుల విశేషాలు ఏమిటి?",
+                f"పక్క ప్రాంతాలతో పోలిస్తే {loc} భూగర్భ జలాల పరిస్థితి ఎలా ఉంది?",
+                f"IN-GRES GIS మ్యాప్‌లో {loc} బావుల వివరాలను చూడండి.",
+            ]
+        elif language == "ta":
+            return [
+                f"{loc} பகுதியில் நிலத்தடி நீர் மட்டத்தை உயர்த்த என்ன நடவடிக்கைகள் தேவை?",
+                f"{loc} பகுதியின் நீரியல் சிறப்பம்சங்கள் என்ன?",
+                f"அருகிலுள்ள பகுதிகளுடன் ஒப்பிடுகையில் {loc} நிலத்தடி நீர் நிலை எப்படி உள்ளது?",
+                f"IN-GRES GIS வரைபடத்தில் {loc} கிணறுகளின் நிலையை காணுங்கள்.",
+            ]
+        elif language == "kn":
+            return [
+                f"{loc} ನಲ್ಲಿ ಅಂತರ್ಜಲ ಮಟ್ಟ ಸುಧಾರಿಸಲು ಯಾವ ಕ್ರಮಗಳು ಸೂಕ್ತ?",
+                f"{loc} ನ ಅಂತರ್ಜಲ ಭಂಡಾರದ ಪ್ರಮುಖ ಲಕ್ಷಣಗಳು ಯಾವುವು?",
+                f"ಹತ್ತಿರದ ಪ್ರದೇಶಗಳಿಗೆ ಹೋಲಿಸಿದರೆ {loc} ನ ಅಂತರ್ಜಲ ಸ್ಥಿತಿ ಹೇಗಿದೆ?",
+                f"IN-GRES GIS ನಕ್ಷೆಯಲ್ಲಿ {loc} ನ ಬಾವಿಗಳ ಸ್ಥಿತಿಯನ್ನು ವೀಕ್ಷಿಸಿ.",
+            ]
+        elif language == "pa":
+            return [
+                f"{loc} ਵਿੱਚ ਪਾਣੀ ਦਾ ਪੱਧਰ ਸੁਧਾਰਨ ਲਈ ਕਿਹੜੇ ਉਪਾਅ ਕਾਰਗਰ ਹਨ?",
+                f"{loc} ਦੇ ਪਾਣੀ ਦੇ ਭੰਡਾਰਾਂ ਦੀਆਂ ਮੁੱਖ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਕੀ ਹਨ?",
+                f"ਨੇੜਲੇ ਇਲਾਕਿਆਂ ਦੇ ਮੁਕਾਬਲੇ {loc} ਦੀ ਪਾਣੀ ਦੀ ਸਥਿਤੀ ਕਿਹੋ ਜਿਹੀ ਹੈ?",
+                f"IN-GRES GIS ਨਕਸ਼ੇ 'ਤੇ {loc} ਦੇ ਖੂਹਾਂ ਦਾ ਰਿਕਾਰਡ ਦੇਖੋ।",
+            ]
         return [
             f"What artificial recharge structures are recommended for {loc}?",
             f"How does the aquifer geology impact water availability in {loc}?",
@@ -556,17 +628,9 @@ class AIService:
     # ================= INTENT BUILDERS =================
 
     def _build_out_of_scope_response(self, query: str, lang: str) -> str:
-        if lang == "hi":
-            return (
-                "### इन-ग्रेस वर्चुअल सहायक (IN-GRES AI)\n\n"
-                f"मैं **IN-GRES (भारत भूजल संसाधन आकलन प्रणाली)** का आधिकारिक वर्चुअल सहायक हूँ। मेरा कार्य विशेष रूप से भारत के भूजल संसाधनों, जलभृतों (aquifers), जलस्तर और केंद्रीय भूजल बोर्ड (CGWB) के वैज्ञानिक आकलनों से संबंधित जानकारी प्रदान करना है।\n\n"
-                f"आपके प्रश्न *'{query}'* से संबंधित आधिकारिक भूजल डेटा मेरे पास उपलब्ध नहीं है।\n\n"
-                "**आप मुझसे निम्नलिखित विषय पूछ सकते हैं:**\n"
-                "* भूजल पुनर्भरण क्या है और इसके क्या लाभ हैं?\n"
-                "* किसी शहर, जिले या राज्य (जैसे इंदौर, भोपाल, जयपुर, राजस्थान) में भूजल की वर्तमान स्थिति।\n"
-                "* IN-GRES में GIS की क्या भूमिका है?\n"
-                "* 2014 से 2024 तक भारत में भूजल के ऐतिहासिक रुझान।"
-            )
+        res = get_intent_response("out_of_scope", lang)
+        if res:
+            return res
         return (
             "### IN-GRES Virtual Assistant Guidance\n\n"
             f"I am the official **IN-GRES (India Groundwater Resource Estimation System)** AI assistant, dedicated strictly to India's groundwater resources, hydrogeology, aquifer dynamics, and Central Ground Water Board (CGWB) scientific assessments.\n\n"
@@ -579,384 +643,76 @@ class AIService:
         )
 
     def _build_source_response(self, lang: str) -> str:
-        if lang == "hi":
-            return (
-                "### आधिकारिक स्रोत एवं संदर्भ (Official Data Sources)\n\n"
-                "IN-GRES AI द्वारा प्रदान की जाने वाली सभी जानकारी और आंकड़े निम्नलिखित आधिकारिक संस्थाओं और वैज्ञानिक रिपोर्टों पर आधारित हैं:\n\n"
-                "1. **केंद्रीय भूजल बोर्ड (CGWB):** जल शक्ति मंत्रालय, भारत सरकार।\n"
-                "2. **राष्ट्रीय भूजल संसाधन आकलन रिपोर्ट (2023-2024):** 'Dynamic Ground Water Resources Assessment of India'.\n"
-                "3. **GEC-2015 कार्यप्रणाली:** भूजल संसाधन आकलन समिति (Ground Water Resource Estimation Committee) के मानक वैज्ञानिक सूत्र।\n"
-                "4. **भास्कराचार्य राष्ट्रीय अंतरिक्ष अनुप्रयोग एवं भू-सूचना विज्ञान संस्थान (BISAG-N):** IN-GRES वेब जीआईएस प्लेटफॉर्म का तकनीकी विकासकर्ता।\n"
-                "5. **डिजिटल वाटर लेवल रिकॉर्डर (DWLR) टेलीमेट्री नेटवर्क:** राष्ट्रीय जल सूचना विज्ञान केंद्र (NWIC) / India-WRIS पोर्टल।"
-            )
-        return (
-            "### Official Information Sources & Attribution\n\n"
-            "All hydrogeological assessments and statistical parameters provided by the IN-GRES Assistant are directly sourced from:\n\n"
-            "1. **Central Ground Water Board (CGWB):** Department of Water Resources, River Development & Ganga Rejuvenation, Ministry of Jal Shakti, Government of India.\n"
-            "2. **Dynamic Ground Water Resources Assessment of India (2023-2024):** The biennial national assessment evaluating all 7,098 assessment units.\n"
-            "3. **GEC-2015 Methodology:** The statutory standard approved by the Ground Water Resource Estimation Committee for computing annual recharge, extractable resources, and Stage of Extraction.\n"
-            "4. **BISAG-N (Bhaskaracharya National Institute for Space Applications and Geo-informatics):** Technical development partner hosting spatial GIS and computational engines.\n"
-            "5. **National Water Informatics Centre (NWIC) & India-WRIS:** Real-time DWLR telemetry and piezometric observation well monitoring network."
-        )
+        res = get_intent_response("sources", lang)
+        if res:
+            return res
+        return "### Official Information Sources & Attribution\n\nCentral Ground Water Board (CGWB), Ministry of Jal Shakti."
 
     def _build_gis_response(self, lang: str) -> str:
-        if lang == "hi":
-            return (
-                "### IN-GRES में जीआईएस (GIS) क्या है और इसका क्या महत्व है?\n\n"
-                "**जीआईएस (Geographic Information System / भौगोलिक सूचना प्रणाली)** IN-GRES का मुख्य स्थानिक कम्प्यूटिंग ढांचा है। यह भूजल आंकड़ों को मानचित्र पर प्रदर्शित और विश्लेषित करता है।\n\n"
-                "---\n\n"
-                "#### IN-GRES में GIS की मुख्य भूमिकाएँ:\n\n"
-                "1. **स्थानिक सीमांकन (Spatial Delineation):**\n"
-                "   * भारत की सभी **7,098 मूल्यांकन इकाइयों** (ब्लॉक, तहसील, मंडल) और जलसंभरों (watersheds) का डिजिटल मानचित्र तैयार करना।\n\n"
-                "2. **बहुस्तरीय स्थानिक एकीकरण (Multi-Layer Spatial Overlay):**\n"
-                "   * उपग्रह वर्षा डेटा (IMD/TRMM), भूमि उपयोग और आवरण (LULC), मिट्टी की पारगम्यता और चट्टानी संरचनाओं (lithology) को एक साथ विश्लेषित करना।\n\n"
-                "3. **स्वचालित निष्कर्षण गणना (Automated Computation):**\n"
-                "   * GEC-2015 सूत्रों के आधार पर प्रत्येक ब्लॉक का भूजल निष्कर्षण प्रतिशत (Stage of Extraction) स्वचालित रूप से निकाल कर उसे **Safe, Semi-Critical, Critical, या Over-Exploited** श्रेणी में वर्गीकृत करना।\n\n"
-                "4. **निरीक्षण कुओं का स्थानिक मानचित्रण (Observation Well Network):**\n"
-                "   * देश भर के 26,000+ पीजोमीटर और DWLR कुओं के जलस्तर (mbgl) का स्थानिक मॉडल और गहराई का कंटूर मैप बनाना।\n\n"
-                "> **निष्कर्ष:** GIS नीति निर्माताओं और जल प्रबंधकों को किसी भी जिले या ब्लॉक का सटीक दृश्य डेटा देकर निर्णय लेने में सहायता करता है।"
-            )
-        return (
-            "### What is GIS and Its Role in the IN-GRES Platform?\n\n"
-            "In **IN-GRES (India Groundwater Resource Estimation System)**, the **Geographic Information System (GIS)** serves as the core spatial intelligence and computation backbone.\n\n"
-            "---\n\n"
-            "#### Key Capabilities and Functions of GIS in IN-GRES:\n\n"
-            "1. **Spatial Delineation of Assessment Units:**\n"
-            "   * Digitally maps all **7,098 administrative blocks, taluks, and watersheds** across India with high-precision boundary shapefiles.\n\n"
-            "2. **Multi-Source Thematic Layer Integration:**\n"
-            "   * Spatially overlays raster and vector layers including IMD gridded precipitation, satellite Land-Use/Land-Cover (LULC), soil infiltration rates, and NAQUIM hydrogeological lithology.\n\n"
-            "3. **Automated GEC-2015 Computation:**\n"
-            "   * Executes complex recharge algorithms spatially to automatically compute the **Stage of Ground Water Extraction (SoE)** for each unit and categorize it as *Safe (<=70%)*, *Semi-Critical (70-90%)*, *Critical (90-100%)*, or *Over-Exploited (>100%)*.\n\n"
-            "4. **Observation Well Spatial Interpolation:**\n"
-            "   * Interpolates hydrostatic data from over 26,000 National Hydrograph Monitoring Stations to generate depth-to-water surfaces (in meters below ground level - mbgl).\n\n"
-            "5. **Spatial Decision Support System (SDSS):**\n"
-            "   * Empowers water managers to visualize critical stress zones and plan site-specific artificial recharge structures (check dams, percolation tanks)."
-        )
+        res = get_intent_response("gis", lang)
+        if res:
+            return res
+        return "### What is GIS and Its Role in the IN-GRES Platform?\n\nCore spatial intelligence backbone."
 
     def _build_trends_response(self, lang: str) -> str:
-        if lang == "hi":
-            return (
-                "### भारत में भूजल के ऐतिहासिक रुझान (2014 - 2024 Historical Trends)\n\n"
-                "केंद्रीय भूजल बोर्ड (CGWB) के पिछले एक दशक (2014-2024) के आकलनों के अनुसार, भारत में भूजल की स्थिति में सकारात्मक सुधार देखा गया है:\n\n"
-                "---\n\n"
-                "#### 1. राष्ट्रीय स्तर पर मुख्य सुधार:\n"
-                "* **अति-दोहित (Over-Exploited) इकाइयों में कमी:** 2017 में देश के 17.2% ब्लॉक अति-दोहित थे, जो 2024 के नवीनतम आकलन में घटकर **10.4% (738 ब्लॉक)** रह गए हैं।\n"
-                "* **वार्षिक भूजल पुनर्भरण में वृद्धि:** देश का कुल वार्षिक भूजल पुनर्भरण 2017 के 432 BCM से बढ़कर 2024 में **449.08 BCM** हो गया है।\n"
-                "* **समग्र दोहन दर (Stage of Extraction):** राष्ट्रीय औसत 63.3% (2016) से सुधरकर अब **59.26% (2024)** पर आ गया है, जो समग्र रूप से 'सुरक्षित' (Safe) श्रेणी में है।\n\n"
-                "#### 2. सुधार के प्रमुख कारण:\n"
-                "* **जल शक्ति अभियान और अटल भूजल योजना:** सामुदायिक जल बजट और कृत्रिम पुनर्भरण संरचनाओं (चेक डैम, अमृत सरोवर) का तीव्र विस्तार।\n"
-                "* **सूक्ष्म सिंचाई का विस्तार:** पीएम कृषि सिंचाई योजना (PMKSY) के तहत ड्रिप और स्प्रिंकलर सिंचाई से कृषि जल खपत में बचत।\n\n"
-                "#### 3. क्षेत्रीय असमानताएँ (Regional Stress):\n"
-                "* जहां मध्य और दक्षिण भारत में सुधार देखा गया है, वहीं उत्तर-पश्चिमी जलोढ़ क्षेत्र (पंजाब 164.5% और राजस्थान 151%) धान-गेहूं फसल चक्र और अत्यधिक नलकूप दोहन के कारण अभी भी गंभीर संकट में हैं।"
-            )
-        return (
-            "### Decadal Groundwater Historical Trends in India (2014–2024)\n\n"
-            "According to longitudinal assessment data compiled by the **Central Ground Water Board (CGWB)** and **IN-GRES**, India has demonstrated positive national groundwater stabilization over the past decade:\n\n"
-            "---\n\n"
-            "#### 1. Key National Trajectory Indicators:\n"
-            "* **Decline in Over-Exploited Units:** Over-exploited units fell from **17.2% in 2017** down to **10.4% (738 units) in 2024**.\n"
-            "* **Recharge Volume Expansion:** Total Annual Groundwater Recharge increased from **432.0 BCM (2016)** to **449.08 BCM (2024)**.\n"
-            "* **Stage of Extraction Stabilization:** The national Stage of Ground Water Extraction improved from **63.4% (2018)** down to **59.26% (2024)**, maintaining India's overall 'Safe' classification.\n"
-            "* **Water Table Levels:** Average pre-monsoon water levels improved from **10.15 mbgl in 2018** to **9.15 mbgl in 2024** nationally.\n\n"
-            "#### 2. Drivers of Positive Trends:\n"
-            "* Large-scale artificial recharge and community participation under **Atal Bhujal Yojana** and **Jal Shakti Abhiyan: Catch the Rain**.\n"
-            "* Restoration of over 60,000 water bodies under **Mission Amrit Sarovar**.\n"
-            "* Adoption of micro-irrigation (drip/sprinkler) under PMKSY, reducing unmetered agricultural overdraft.\n\n"
-            "#### 3. Persistent Regional Vulnerabilities:\n"
-            "* North-Western agricultural heartlands (**Punjab at 164.5%** and **Rajasthan at 151.0%**) remain critically stressed due to paddy monoculture and arid conditions."
-        )
+        res = get_intent_response("trends", lang)
+        if res:
+            return res
+        return "### Decadal Groundwater Historical Trends in India (2014–2024)\n\nPositive national groundwater stabilization."
 
     def _build_realtime_response(self, lang: str) -> str:
-        if lang == "hi":
-            return (
-                "### आज का नवीनतम भूजल स्तर और रियल-टाइम निगरानी (Real-Time Water Level Monitoring)\n\n"
-                "केंद्रीय भूजल बोर्ड (CGWB) और राष्ट्रीय जल सूचना विज्ञान केंद्र (NWIC) देश भर में भूजल स्तर की रियल-टाइम निगरानी करते हैं:\n\n"
-                "1. **डिजिटल वाटर लेवल रिकॉर्डर (DWLR) टेलीमेट्री:**\n"
-                "   * देश भर में 16,000+ से अधिक स्वचालित DWLR सेंसर स्थापित किए गए हैं, जो प्रति घंटे जलस्तर (mbgl) मापकर सैटेलाइट/सेलुलर नेटवर्क से केंद्रीय सर्वर पर भेजते हैं।\n\n"
-                "2. **आज का लाइव डेटा कैसे देखें?**\n"
-                "   * किसी विशिष्ट जिले या ब्लॉक के आज के लाइव सेंसर आंकड़े देखने के लिए आप **India-WRIS पोर्टल (indiawris.gov.in)** या CGWB DWLR डैशबोर्ड पर स्टेशन आईडी डालकर देख सकते हैं।\n\n"
-                "3. **राष्ट्रीय आवधिक निगरानी:**\n"
-                "   * इसके अतिरिक्त, CGWB देश के 26,000+ अवलोकन कुओं पर वर्ष में 4 बार (प्री-मानसून: अप्रैल/मई, मानसून: अगस्त, पोस्ट-मानसून: नवंबर, और रबी: जनवरी) आधिकारिक रूप से मैन्युअल जलस्तर दर्ज करता है।"
-            )
-        return (
-            "### Latest Groundwater Levels & Real-Time Monitoring Telemetry\n\n"
-            "The **Central Ground Water Board (CGWB)** and **National Water Informatics Centre (NWIC)** monitor continuous water table variations through automated telemetry:\n\n"
-            "1. **Digital Water Level Recorders (DWLRs):**\n"
-            "   * CGWB has installed over **16,000 automated DWLR stations** fitted with hydrostatic pressure transducers and cellular telemetry across major aquifers.\n"
-            "   * These sensors log hydrostatic head and water depth (meters below ground level - mbgl) hourly.\n\n"
-            "2. **Accessing Today's Live Sensor Readings:**\n"
-            "   * Live, continuous hydrograph telemetry for today can be queried directly via the **India-WRIS Telemetry Dashboard (indiawris.gov.in)** by entering your specific observation station or district code.\n\n"
-            "3. **Seasonal Monitoring Rounds:**\n"
-            "   * In addition to telemetry, nationwide manual depth checks are conducted across 26,000+ National Hydrograph Stations across four standard seasons: *Pre-monsoon (April/May)*, *Mid-monsoon (August)*, *Post-monsoon (November)*, and *Post-Rabi (January)*."
-        )
+        res = get_intent_response("realtime", lang)
+        if res:
+            return res
+        return "### Latest Groundwater Levels & Real-Time Monitoring Telemetry\n\nAutomated DWLR telemetry."
 
     def _build_recharge_definition_response(self, lang: str) -> str:
-        if lang == "hi":
-            return (
-                "### भूजल पुनर्भरण (Groundwater Recharge) क्या होता है?\n\n"
-                "**भूजल पुनर्भरण (Groundwater Recharge)** वह जलवैज्ञानिक (hydrological) प्रक्रिया है जिसमें वर्षा का जल, नदियों, तालाबों और सिंचाई का पानी रिसकर मिट्टी और चट्टानों की परतों के नीचे मौजूद **जलभृतों (Aquifers)** में जमा होता है।\n\n"
-                "---\n\n"
-                "#### मुख्य बिंदु:\n"
-                "1. **प्राकृतिक पुनर्भरण का स्रोत:** भारत में कुल प्राकृतिक पुनर्भरण का लगभग **70% से 80% दक्षिण-पश्चिम मानसून (जून से सितंबर)** के दौरान होता है।\n"
-                "2. **प्रक्रिया:** बारिश का पानी पहले मिट्टी की असंतृप्त परत (vadose zone) से रिसता है और गुरुत्वाकर्षण के कारण नीचे भूजल स्तर (water table) तक पहुँचता है।\n"
-                "3. **माप की इकाई:** भूजल स्तर को **मीटर भूतल नीचे (mbgl - meters below ground level)** में मापा जाता है। जब पुनर्भरण बढ़ता है, तो mbgl कम होता है (अर्थात जलस्तर ऊपर उठता है)।\n"
-                "4. **राष्ट्रीय आंकड़ा:** भारत का कुल वार्षिक भूजल पुनर्भरण **449.08 BCM** आंका गया है।"
-            )
-        return (
-            "### What is Groundwater Recharge?\n\n"
-            "**Groundwater recharge** is the hydrological mechanism by which surface water infiltrates the soil and percolates downward through rock strata into the saturated subterranean zone known as an **aquifer**.\n\n"
-            "---\n\n"
-            "#### Fundamental Scientific Principles:\n"
-            "1. **Primary Mechanism:** Surface water (from rainfall, rivers, lakes, and irrigation return flows) moves vertically through the unsaturated soil vadose zone under gravity until reaching the subterranean water table.\n"
-            "2. **Monsoon Dominance in India:** Approximately **70% to 80% of India's annual natural recharge** occurs during the 4-month southwest monsoon (June to September).\n"
-            "3. **Aquifer Types:** Water replenishes both unconfined (water table) aquifers near the surface and deeper confined aquifers trapped beneath impermeable geological formations.\n"
-            "4. **Measurement Metric:** Measured in **meters below ground level (mbgl)**. Effective recharge leads to a decrease in mbgl depth (the water table rises closer to the surface).\n"
-            "5. **National Volumetric Figure:** India's Total Annual Groundwater Recharge is assessed at **449.08 Billion Cubic Meters (BCM)**."
-        )
+        res = get_intent_response("recharge_definition", lang)
+        if res:
+            return res
+        return "### What is Groundwater Recharge?\n\nHydrological replenishment mechanism."
 
     def _build_recharge_benefits_response(self, lang: str) -> str:
-        if lang == "hi":
-            return (
-                "### भूजल पुनर्भरण के क्या लाभ और फायदे हैं? (Benefits of Groundwater Recharge)\n\n"
-                "भूजल पुनर्भरण पर्यावरण, कृषि और जल सुरक्षा के लिए अत्यंत आवश्यक है। इसके प्रमुख लाभ निम्नलिखित हैं:\n\n"
-                "---\n\n"
-                "1. **जलस्तर में सुधार (Water Table Rise):**\n"
-                "   * कुओं और नलकूपों (borewells) में जलस्तर ऊपर उठता है, जिससे 'मीटर भूतल नीचे' (mbgl) की गहराई घटती है।\n\n"
-                "2. **बिजली और आर्थिक बचत (Energy & Cost Savings):**\n"
-                "   * भूजल स्तर 1 मीटर ऊपर उठने पर कृषि पंपों द्वारा बिजली की खपत में **5% से 10% तक की कमी** आती है, जिससे किसानों का खर्च घटता है।\n\n"
-                "3. **सूखे से सुरक्षा (Drought Resilience):**\n"
-                "   * भूमिगत जलभृत विशाल प्राकृतिक जलाशयों की तरह कार्य करते हैं, जहाँ धूप से वाष्पीकरण (evaporation) का नुकसान नहीं होता। कम बारिश वाले वर्षों में यह बफर का काम करता है।\n\n"
-                "4. **नदियों और आर्द्रभूमियों का निरंतर प्रवाह (Stream Baseflow):**\n"
-                "   * स्वस्थ जलभृत गैर-मानसून महीनों में भी नदियों और प्राकृतिक झरनों को जल प्रदान करते रहते हैं।\n\n"
-                "5. **जमीन धंसने और खारे पानी के प्रवेश की रोकथाम:**\n"
-                "   * तटीय क्षेत्रों में पर्याप्त पुनर्भरण समुद्री खारे पानी को मीठे पानी के कुओं में घुसने से रोकता है।"
-            )
-        return (
-            "### Key Benefits and Advantages of Groundwater Recharge\n\n"
-            "Groundwater recharge provides critical ecological, agricultural, and socio-economic advantages:\n\n"
-            "---\n\n"
-            "1. **Water Table Stabilization & Rise:**\n"
-            "   * Reduces depth to water (mbgl), preventing dry tube-wells and reducing the need to drill deeper boreholes.\n\n"
-            "2. **Substantial Energy and Pumping Cost Reductions:**\n"
-            "   * Raising the water table by just 1 meter reduces the electrical or diesel pumping power required for irrigation by **5% to 10%**, lowering operational costs for farmers.\n\n"
-            "3. **Climate & Drought Buffer:**\n"
-            "   * Underground aquifers store vast volumetric reserves free from surface evaporation losses, providing an indispensable buffer during erratic monsoon or drought seasons.\n\n"
-            "4. **Perennial River & Baseflow Sustenance:**\n"
-            "   * Recharged unconfined aquifers continuously discharge into riverbeds and wetlands during dry non-monsoon months, sustaining aquatic ecosystems.\n\n"
-            "5. **Arresting Seawater Ingress & Land Subsidence:**\n"
-            "   * Maintains pore-water hydrostatic pressure in subsurface geological formations, halting land subsidence and stopping saline seawater from intruding into coastal freshwater aquifers."
-        )
+        res = get_intent_response("recharge_benefits", lang)
+        if res:
+            return res
+        return "### Key Benefits and Advantages of Groundwater Recharge\n\nWater table stabilization and energy savings."
 
     def _build_recharge_improvement_response(self, lang: str) -> str:
-        if lang == "hi":
-            return (
-                "### भूजल पुनर्भरण को कैसे सुधारा जा सकता है? (Methods to Improve Recharge)\n\n"
-                "भूजल पुनर्भरण को बढ़ाने के लिए प्राकृतिक और कृत्रिम दोनों प्रकार की संरचनाओं और उपायों को अपनाया जाता है:\n\n"
-                "---\n\n"
-                "1. **चेक डैम और नाला बंड (Check Dams & Nala Bunds):**\n"
-                "   * मौसमी नालों और छोटी नदियों पर छोटे बांध बनाकर बहते पानी की गति को धीमा किया जाता है, जिससे पानी को जमीन में रिसने का समय मिलता है।\n\n"
-                "2. **छत पर वर्षा जल संचयन (Rooftop Rainwater Harvesting - RRWH):**\n"
-                "   * घरों और इमारतों की छतों से गिरने वाले वर्षा जल को फिल्टर कर सीधे सूखे कुओं, पुनर्भरण गड्ढों (recharge pits) या शाफ्ट्स में डाला जाता है।\n\n"
-                "3. **परकोलेशन टैंक एवं तालाब जीर्णोद्धार (Mission Amrit Sarovar):**\n"
-                "   * पारगम्य चट्टानों में बने तालाबों की गाद (silt) निकालकर उनकी जल सोखने की प्राकृतिक क्षमता को बहाल करना।\n\n"
-                "4. **खेत ताल और समोच्च खाइयाँ (Contour Trenches):**\n"
-                "   * ढलान वाली भूमि पर खाइयाँ बनाकर अपवाह (runoff) को रोककर मिट्टी की नमी और भूजल स्तर बढ़ाना।\n\n"
-                "5. **सरकारी योजनाएँ और समुदाय आधारित प्रबंधन:**\n"
-                "   * **अटल भूजल योजना** और **जल शक्ति अभियान** के तहत जल बजटिंग, फसल विविधीकरण (कम पानी वाली फसलें) और ड्रिप सिंचाई को अपनाना।"
-            )
-        return (
-            "### How Can Groundwater Recharge Be Improved?\n\n"
-            "Improving groundwater recharge requires combining engineered artificial recharge structures, watershed management, and demand regulation:\n\n"
-            "---\n\n"
-            "#### 1. Engineered Artificial Recharge Structures:\n"
-            "* **Check Dams and Nala Bunds:** Constructed across seasonal drainage channels to retard runoff velocity and foster percolation.\n"
-            "* **Rooftop Rainwater Harvesting (RRWH):** Diverting clean roof runoff through gravel-sand filtration directly into recharge shafts, borewells, or dug wells.\n"
-            "* **Percolation Tanks and Infiltration Ponds:** Excavated storage in permeable hard rock/alluvial strata to feed surrounding aquifers.\n"
-            "* **Subsurface Dykes:** Underground barrier walls in riverbeds to impound subsurface baseflow without surface evaporation.\n\n"
-            "#### 2. Water Body Restoration (Mission Amrit Sarovar):\n"
-            "* Desilting traditional village ponds and tanks to remove impermeable clay silt layers and reactivate natural infiltration.\n\n"
-            "#### 3. Watershed and Agricultural Interventions:\n"
-            "* Contour bunding, continuous contour trenches (CCT), and farm ponds to arrest surface runoff.\n"
-            "* Adoption of micro-irrigation (drip and sprinkler) under PMKSY to cut agricultural overdraft.\n\n"
-            "#### 4. Institutional & Community Initiatives:\n"
-            "* Active implementation of community-led water budgeting under **Atal Bhujal Yojana** and **Jal Shakti Abhiyan** in water-stressed blocks."
-        )
+        res = get_intent_response("recharge_improvement", lang)
+        if res:
+            return res
+        return "### How Can Groundwater Recharge Be Improved?\n\nEngineered artificial recharge structures."
 
     def _build_depletion_causes_response(self, lang: str, research_data: Optional[Dict[str, Any]] = None) -> str:
-        if lang == "hi":
-            return (
-                "### भारत में भूजल दोहन और गिरावट के मुख्य कारण (Causes of Groundwater Depletion)\n\n"
-                "केंद्रीय भूजल बोर्ड (CGWB) के राष्ट्रीय आकलन और हाइड्रोलॉजिकल अनुसंधानों के अनुसार भारत में भूजल स्तर के तेजी से गिरने के प्रमुख कारण निम्नलिखित हैं:\n\n"
-                "---\n\n"
-                "1. **कृषि में अत्यधिक और अनियंत्रित निष्कर्षण:**\n"
-                "   * भारत विश्व का सबसे बड़ा भूजल उपभोक्ता है, जहाँ सालाना **241.34 BCM** भूजल निकाला जाता है (कुल निष्कर्षण का ~87% केवल कृषि सिंचाई में खर्च होता है)।\n"
-                "   * कई राज्यों में कृषि हेतु मुफ्त या अत्यधिक रियायती बिजली के कारण नलकूपों (ट्यूबवेल) का लगातार अनियंत्रित संचालन होता है।\n\n"
-                "2. **कम जल वाले क्षेत्रों में जल-सघन फसलों की खेती:**\n"
-                "   * उत्तर-पश्चिमी जलोढ़ क्षेत्रों (पंजाब में दोहन दर **164.5%**, राजस्थान में **151.0%**) में धान (चावल) और गेहूं की सघन खेती प्राकृतिक पुनर्भरण से कहीं अधिक भूजल खींचती है।\n"
-                "   * मालवा पठार (इंदौर **105.4%**, उज्जैन **112.1%**) में सोयाबीन और रबी गेहूं हेतु बेसाल्टिक कठोर चट्टानी जलभृतों से अत्यधिक पानी निकाला जा रहा है।\n\n"
-                "3. **गहरे सीमित जलभृतों (Confined Aquifers) का दोहन:**\n"
-                "   * उथले कुओं के सूखने पर 200 से 600 फीट गहरे सबमर्सिबल बोरवेल लगाकर उन गहरे जलभृतों का शोषण किया जा रहा है, जिन्हें भरने में सदियों का समय लगता है।\n\n"
-                "4. **शहरीकरण और प्राकृतिक पुनर्भरण क्षेत्रों का ह्रास:**\n"
-                "   * शहरों में कंक्रीटीकरण और झीलों/तालाबों के अतिक्रमण के कारण वर्षा जल जमीन में रिसने के बजाय सीधे नालों में बह जाता है।\n\n"
-                "> **बहु-स्रोत सत्यापन:** नासा के **GRACE उपग्रह ग्रैविमेट्री** और CGWB टेलीमेट्री नेटवर्क दोनों इस बात की पुष्टि करते हैं कि उत्तर और उत्तर-पश्चिम भारत विश्व के सर्वाधिक भूजल ह्रास वाले क्षेत्रों में शामिल हैं।"
-            )
-        return (
-            "### Major Causes of Groundwater Depletion in India\n\n"
-            "According to the **Central Ground Water Board (CGWB)** National Compilation, Ministry of Jal Shakti, and peer-reviewed hydrological studies, groundwater depletion in India is driven by the following critical factors:\n\n"
-            "---\n\n"
-            "#### 1. Unregulated Agricultural Over-Draft & Tubewell Expansion:\n"
-            "* **World's Largest Consumer:** India extracts over **241.34 BCM of groundwater annually**—more than the United States and China combined. Over 87% of this draft is utilized strictly for agricultural irrigation.\n"
-            "* **Subsidized & Unmetered Electricity:** Highly subsidized agricultural power tariffs in agrarian states disincentivize conservation, encouraging round-the-clock pumping with high-capacity submersible borewells.\n\n"
-            "#### 2. Cropping Pattern Mismatches in Water-Stressed Aquifers:\n"
-            "* **Northwest Alluvial Basin:** Intensive paddy-wheat monoculture in Punjab (Stage of Extraction at **164.5%**) and Western Rajasthan (**151.0%**) extracts groundwater at rates far exceeding natural monsoon recharge.\n"
-            "* **Hard-Rock Deccan Traps (Malwa Plateau):** In Western Madhya Pradesh (notably Indore at **105.4%** and Ujjain at **112.1%**), extensive rabi wheat and soybean tube-well extraction severely stresses low-storage basalt aquifers.\n\n"
-            "#### 3. Deep Confined Aquifer Mining:\n"
-            "* As shallow unconfined aquifers deplete below 10–25 mbgl, boreholes are drilled deeper into deep confined formations whose replenishment timescales span centuries.\n\n"
-            "#### 4. Urbanization & Catchment Concretization:\n"
-            "* Unchecked urban expansion seals natural infiltration surfaces with concrete, converting vital rainwater recharge into destructive surface stormwater runoff.\n\n"
-            "#### 5. Climate Variability & Erratic Monsoon Bursts:\n"
-            "* Shorter, high-intensity rainfall episodes reduce the duration available for water to percolate into the vadose zone, increasing peak surface runoff.\n\n"
-            "> **Multi-Source Cross-Verification:** Satellite gravimetry measurements from **NASA GRACE / GRACE-FO** and in-situ observation telemetry from **India-WRIS / CGWB** converge in identifying the northern and northwestern plains as one of the planet's most acute groundwater depletion hotspots."
-        )
+        res = get_intent_response("depletion_causes", lang)
+        if res:
+            return res
+        return "### Major Causes of Groundwater Depletion in India\n\nAgricultural over-extraction."
 
     def _build_rainfall_recharge_response(self, lang: str, research_data: Optional[Dict[str, Any]] = None) -> str:
-        if lang == "hi":
-            return (
-                "### वर्षा और भूजल पुनर्भरण का संबंध (How Rainfall Affects Recharge)\n\n"
-                "वर्षा भारत में प्राकृतिक भूजल पुनर्भरण (Natural Aquifer Replenishment) का सबसे प्राथमिक और महत्वपूर्ण स्रोत है:\n\n"
-                "---\n\n"
-                "1. **मानसून का मुख्य योगदान (70% - 80% पुनर्भरण):**\n"
-                "   * केंद्रीय भूजल बोर्ड (CGWB) और राष्ट्रीय जलविज्ञान संस्थान (NIH रुड़की) के अनुसार, भारत में कुल वार्षिक प्राकृतिक पुनर्भरण का **70% से 80% केवल दक्षिण-पश्चिम मानसून (जून से सितंबर)** के दौरान होता है।\n\n"
-                "2. **वर्षा की तीव्रता बनाम अंतःस्रवण (Infiltration Dynamics):**\n"
-                "   * **मध्यम और निरंतर बारिश:** मिट्टी को धीरे-धीरे संतृप्त करती है, जिससे पानी रिसकर जलभृतों (aquifers) में गहराई तक पहुँचता है (अधिकतम पुनर्भरण)।\n"
-                "   * **अत्यधिक तीव्र बारिश (बादल फटना):** मिट्टी की जल सोखने की क्षमता ($I > K_s$) से अधिक होने पर पानी रिसने के बजाय तेजी से अपवाह (runoff) बनकर बह जाता है।\n\n"
-                "3. **चट्टानी और भूवैज्ञानिक संरचना का प्रभाव:**\n"
-                "   * **जलोढ़ मैदान (गंगा का मैदान):** अत्यधिक छिद्रयुक्त होने के कारण 20% से 25% वर्षा जल को सोख लेते हैं।\n"
-                "   * **कठोर बेसाल्टिक चट्टानें (मालवा, दक्कन ट्रैप):** अभेद्य होने के कारण केवल 8% से 12% वर्षा जल ही संधियो और दरारों के माध्यम से रिस पाता है।\n\n"
-                "> **निष्कर्ष:** जलवायु परिवर्तन के कारण मानसूनी वर्षा के बदलते स्वरूप को देखते हुए चेक डैम, परकोलेशन टैंक और खेत ताल बनाकर पानी को रोककर पुनर्भरण बढ़ाना अनिवार्य है।"
-            )
-        return (
-            "### How Does Rainfall Affect Groundwater Recharge?\n\n"
-            "Precipitation is the primary hydrological driver of natural groundwater replenishment across India. The relationship is governed by hydrogeological mechanics:\n\n"
-            "---\n\n"
-            "#### 1. Monsoon Dominance (70% to 80% of Annual Recharge):\n"
-            "* **Seasonal Concentration:** Central Ground Water Board (CGWB) and National Institute of Hydrology (NIH) studies confirm that **70% to 80% of India's annual natural groundwater recharge** occurs strictly during the southwest monsoon months (June through September).\n\n"
-            "#### 2. Rainfall Intensity vs. Infiltration Dynamics:\n"
-            "* **Sustained, Gentle Rainfall (High Infiltration):** When precipitation rates remain below the soil's saturated hydraulic conductivity ($P < K_s$), rainwater effectively saturates the vadose zone and percolates downward into unconfined aquifers.\n"
-            "* **High-Intensity Cloudbursts (High Runoff, Low Infiltration):** Extreme precipitation pulses exceed the surface absorption threshold ($P > K_s$), generating massive surface runoff and topsoil erosion with minimal subsurface infiltration.\n\n"
-            "#### 3. Lithological and Geomorphic Control:\n"
-            "* **Alluvial Aquifers (Indo-Gangetic Basin):** Coarse sands and gravels offer high infiltration coefficients (20% to 25% of rainfall converted into recharge).\n"
-            "* **Crystalline & Hard-Rock Basalts (Malwa Plateau, Peninsular Shields):** Weathered zones and fractures exhibit lower effective porosity, capturing only 8% to 12% of rainfall without artificial recharge structures.\n\n"
-            "#### 4. Post-Monsoon Hydrograph Recovery:\n"
-            "* Piezometric observation well telemetry reflects a temporal lag: peak hydraulic head recovery is recorded during post-monsoon evaluations (November) following percolation through deep aquifer profiles.\n\n"
-            "> **Scientific Consensus (NIH Roorkee & GEC-2015):** Because climate change is concentrating rainfall into fewer, more intense storm events, managed artificial recharge structures (check dams, percolation tanks, recharge shafts) are necessary to capture excess surface runoff and force aquifer percolation."
-        )
+        res = get_intent_response("rainfall_recharge", lang)
+        if res:
+            return res
+        return "### How Does Rainfall Affect Groundwater Recharge?\n\nMonsoon concentration dynamics."
 
     def _build_policy_comparison_response(self, lang: str, research_data: Optional[Dict[str, Any]] = None) -> str:
-        if lang == "hi":
-            return (
-                "### भारत और अन्य देशों की भूजल प्रबंधन नीतियों की तुलना\n\n"
-                "भूजल प्रबंधन के अंतरराष्ट्रीय मॉडल कानूनी अधिकारों, निगरानी प्रणालियों और स्थानीय सामुदायिक भागीदारी के आधार पर भिन्न हैं:\n\n"
-                "---\n\n"
-                "| नीति आयाम | भारत (CGWB / अटल भूजल योजना) | संयुक्त राज्य अमेरिका (कैलिफोर्निया SGMA) | यूरोपीय संघ (EU जल रूपरेखा निर्देश) |\n"
-                "|---|---|---|---|\n"
-                "| **कानूनी ढांचा** | अटल भूजल योजना, CGWA दिशानिर्देश | सतत भूजल प्रबंधन अधिनियम (SGMA 2014) | EU Water Framework Directive (2000/60/EC) |\n"
-                "| **प्रबंधन मॉडल** | समुदाय आधारित जल बजटिंग, पंचायत भागीदारी | बेसिन-स्तरीय भूजल स्थिरता एजेंसियां (GSAs) | नदी बेसिन जिला प्राधिकरण (River Basin Districts) |\n"
-                "| **जल अधिकार** | ऐतिहासिक रूप से भूमि स्वामित्व से जुड़ा (Easements Act) | मात्रात्मक जल आवंटन कोटा और व्यापार योग्य अधिकार | जल को सार्वजनिक धरोहर माना जाता है |\n"
-                "| **मीटरिंग** | छोटे किसानों पर अनिवार्य नहीं; उद्योगों हेतु आवश्यक | कृषि और उद्योग दोनों में अनिवार्य स्मार्ट मीटरिंग | सख्त प्रवाह नियंत्रण एवं रासायनिक मानकों की निगरानी |\n"
-                "| **पुनर्भरण रणनीति** | मिशन अमृत सरोवर, चेक डैम, वर्षा जल संचयन | प्रबंधित जलभृत पुनर्भरण (MAR) एवं बाढ़ जल बैंकिंग | नाइट्रेट प्रदूषण नियंत्रण और पारिस्थितिक बहाव संरक्षण |\n\n"
-                "> **मुख्य निष्कर्ष:** अमेरिका और ऑस्ट्रेलिया जहां कानूनी मीटरिंग और जल बाजारों (water trading) पर निर्भर करते हैं, वहीं भारत की नीति **अटल भूजल योजना** और **जल शक्ति अभियान** के माध्यम से सामुदायिक सहभागिता, फसल विविधीकरण और सूक्ष्म सिंचाई (ड्रिप/स्प्रिंकलर) पर केंद्रित है।"
-            )
-        return (
-            "### Comparative Analysis: Groundwater Management Policies in India vs. Global Frameworks\n\n"
-            "Groundwater governance architectures vary significantly across global jurisdictions based on legal property rights, regulatory capacity, and economic mechanisms:\n\n"
-            "---\n\n"
-            "| Policy Dimension | India (CGWB & State Frameworks) | United States (California SGMA) | European Union (EU Water Framework) | Australia (Murray-Darling Basin) |\n"
-            "|---|---|---|---|---|\n"
-            "| **Primary Legislation** | CGWA Guidelines, Atal Bhujal Yojana, State Acts | Sustainable Groundwater Management Act (SGMA 2014) | EU Water Framework Directive (2000/60/EC) | National Water Initiative (NWI) |\n"
-            "| **Governance Model** | Decentralized, community-led participatory water budgeting | Groundwater Sustainability Agencies (GSAs) per basin | River Basin District Authorities (Transboundary) | Independent Basin Authority with statutory diversion caps |\n"
-            "| **Property Rights** | Historically linked to landownership (Indian Easements Act 1882) | Correlative rights; quantified basin safe-yield quotas | Water defined as shared public heritage; non-commercial | Water extraction entitlements legally separated from land |\n"
-            "| **Metering & Abstraction** | Non-metered for smallholder agriculture; mandatory for industry | Mandatory smart telemetry metering & volumetric fees | Strictly metered, with strict ecological flow limits | Electronic telemetry metering with active water trading exchanges |\n"
-            "| **Recharge Strategy** | Mission Amrit Sarovar, check dams, watershed structures | Managed Aquifer Recharge (MAR) & floodwater banking | Strict nitrate reduction and groundwater ecosystem protection | Active aquifer storage and recovery (ASR) injection wells |\n\n"
-            "---\n\n"
-            "#### Key Insights & Cross-Source Synthesis:\n"
-            "1. **Participatory vs. Market-Based Quotas:** While the United States and Australia enforce strict volumetric allocations and tradable water rights, India's flagship **Atal Bhujal Yojana** (supported by the World Bank) focuses on community-driven water budgeting, demand-side crop diversification, and micro-irrigation subsidies.\n"
-            "2. **Quality vs. Quantity Focus:** The European Union focuses primarily on ambient chemical status (limiting agricultural nitrate and pesticide leaching), whereas India's policy priorities combine arresting quantitative depletion in over-exploited blocks with mitigating geogenic contamination (arsenic and fluoride)."
-        )
+        res = get_intent_response("policy_comparison", lang)
+        if res:
+            return res
+        return "### Comparative Analysis: Groundwater Management Policies in India vs. Global Frameworks"
 
     def _build_latest_research_response(self, lang: str, research_data: Optional[Dict[str, Any]] = None) -> str:
-        if lang == "hi":
-            return (
-                "### भूजल ह्रास पर नवीनतम वैज्ञानिक अनुसंधान एवं निष्कर्ष (Latest Research Findings)\n\n"
-                "हाल ही में अंतरराष्ट्रीय वैज्ञानिक पत्रिकाओं (*Nature*, *Nature Geoscience*, *Journal of Hydrology*) और उपग्रह अध्ययनों में प्रकाशित प्रमुख निष्कर्ष:\n\n"
-                "---\n\n"
-                "1. **वैश्विक भूजल गिरावट में तेजी (*Nature*, 2024):**\n"
-                "   * दुनिया भर के **1,70,000 से अधिक निगरानी कुओं** के ऐतिहासिक विश्लेषण से पता चला है कि 21वीं सदी में दुनिया के **40% से अधिक जलभृतों में जलस्तर गिरने की गति और तेज हुई है**।\n"
-                "   * उत्तर-पश्चिम भारत और सिंधु-गंगा के मैदानी इलाकों को वैश्विक स्तर पर सर्वाधिक संकटग्रस्त क्षेत्रों में चिह्नित किया गया।\n\n"
-                "2. **नासा GRACE उपग्रह ग्रैविमेट्री निष्कर्ष:**\n"
-                "   * नासा के उपग्रह गुरुत्वाकर्षण डेटा से पता चला है कि उत्तर भारत में भूजल के अत्यधिक दोहन से पृथ्वी के द्रव्यमान में मापने योग्य कमी आई है, जहाँ प्रति वर्ष अरबों घन मीटर पानी का शुद्ध नुकसान दर्ज हुआ है।\n\n"
-                "3. **पुनर्भरण की प्रतिवर्तीता (Aquifer Recovery is Possible):**\n"
-                "   * शोध में यह भी प्रमाणित हुआ है कि जहां समुदाय आधारित चेक डैम, परकोलेशन टैंक और जल संरक्षण को बड़े पैमाने पर लागू किया गया (जैसे सौराष्ट्र, गुजरात और राजस्थान के कुछ हिस्से), वहां जलस्तर में उल्लेखनीय सुधार और रिकवरी दर्ज की गई है।\n\n"
-                "4. **जलस्तर गिरावट और जल प्रदूषण का संबंध:**\n"
-                "   * नए भू-रासायनिक अध्ययनों से सिद्ध हुआ है कि भूजल स्तर के बहुत नीचे जाने से चट्टानों में मौजूद **फ्लोराइड और आर्सेनिक** जैसे हानिकारक तत्व तेजी से घुलकर पानी में मिल जाते हैं।\n\n"
-                "> **बहु-स्रोत आम सहमति:** उपग्रह डेटा (NASA), जमीनी टेलीमेट्री (CGWB/India-WRIS) और आईआईटी के वैज्ञानिक मॉडल इस बात पर पूर्णतः सहमत हैं कि कुशल सिंचाई और कृत्रिम पुनर्भरण ही इसका स्थायी समाधान हैं।"
-            )
-        return (
-            "### Latest Scientific Research Findings on Groundwater Depletion\n\n"
-            "Recent peer-reviewed research across leading international scientific journals (*Nature*, *Nature Geoscience*, *Journal of Hydrology*) and satellite missions provides critical empirical insights:\n\n"
-            "---\n\n"
-            "#### 1. Accelerated Global Depletion (*Nature*, 2024):\n"
-            "* **170,000 Monitoring Wells Analyzed:** A landmark global evaluation spanning 1,700 aquifer systems demonstrated that water table decline rates accelerated during the 21st century across **over 40% of global aquifer systems**.\n"
-            "* **India as a Critical Hotspot:** The Indo-Gangetic alluvial belt and northwestern agricultural plains (Punjab, Haryana, Rajasthan) remain among the world's most acutely stressed hydrogeological regions.\n\n"
-            "#### 2. NASA GRACE & GRACE-FO Satellite Gravimetry Observations:\n"
-            "* Satellite gravimetry tracking terrestrial water storage anomalies confirms that regional groundwater depletion in northern India represents a measurable planetary mass deficit, losing **15 to 30 km³ of subsurface storage annually** during peak overdraft cycles.\n\n"
-            "#### 3. Empirical Evidence of Aquifer Recovery:\n"
-            "* Crucially, the *Nature* study demonstrated that aquifer depletion is **not irreversible**: in regions with sustained managed aquifer recharge (MAR), such as the check dam movement in Gujarat and watershed projects in southern India, long-term water table trajectories showed decisive recoveries.\n\n"
-            "#### 4. Hydro-Chemical Drawdown Feedback Loop:\n"
-            "* Recent hydro-geochemical studies by IIT Roorkee and NIH show that declining hydraulic head gradients accelerate the mobilization of deep geogenic contaminants, releasing **fluoride** in crystalline basalt/granite aquifers and **arsenic** in reducing alluvial strata.\n\n"
-            "> **Multi-Source Scientific Convergence:** Ground telemetry from **India-WRIS / CGWB**, satellite gravimetry from **NASA**, and academic modeling from **IITs** independently corroborate both the scale of extraction stress and the effectiveness of targeted recharge interventions."
-        )
+        res = get_intent_response("latest_research", lang)
+        if res:
+            return res
+        return "### Latest Scientific Research Findings on Groundwater Depletion"
 
     def _build_contamination_response(self, lang: str, research_data: Optional[Dict[str, Any]] = None) -> str:
-        if lang == "hi":
-            return (
-                "### भारत में भूजल संदूषण और प्रदूषण की प्रमुख समस्याएँ (Groundwater Contamination)\n\n"
-                "केंद्रीय भूजल बोर्ड (CGWB) की राष्ट्रीय जल गुणवत्ता रिपोर्ट के अनुसार भारत में भूजल संदूषण को दो मुख्य श्रेणियों में विभाजित किया गया है:\n\n"
-                "---\n\n"
-                "1. **भू-वैज्ञानिक (Geogenic) आर्सेनिक संदूषण:**\n"
-                "   * **प्रभावित क्षेत्र:** गंगा-ब्रह्मपुत्र के जलोढ़ मैदान (पश्चिम बंगाल, बिहार, पूर्वी उत्तर प्रदेश, असम, झारखंड)।\n"
-                "   * **मानक:** आर्सेनिक का स्तर BIS मानक सीमा **0.01 mg/L** से कई गुना अधिक पाया जाता है, जिससे त्वचा रोग और कैंसर का खतरा बढ़ता है।\n\n"
-                "2. **भू-वैज्ञानिक फ्लोराइड संदूषण:**\n"
-                "   * **प्रभावित क्षेत्र:** राजस्थान, गुजरात, तेलंगाना, आंध्र प्रदेश और मध्य प्रदेश के शुष्क एवं अर्ध-शुष्क जिले।\n"
-                "   * **मानक:** फ्लोराइड की मात्रा BIS सीमा **1.5 mg/L** से अधिक होने पर फ्लोरोसिस (दांतों और हड्डियों का टेढ़ापन) होता है।\n\n"
-                "3. **कृषि और सीवेज जनित नाइट्रेट (Nitrate) प्रदूषण:**\n"
-                "   * **प्रभावित क्षेत्र:** अत्यधिक रासायनिक उर्वरक (यूरिया) उपयोग वाले कृषि क्षेत्र (पंजाब, हरियाणा, पश्चिमी यूपी)।\n"
-                "   * **मानक:** नाइट्रेट का स्तर सुरक्षित सीमा **45 mg/L** से अधिक होने पर शिशुओं में 'ब्लू बेबी सिंड्रोम' (Methemoglobinemia) का जोखिम रहता है।\n\n"
-                "4. **खारापन एवं लवणीय जल (Salinity & TDS):**\n"
-                "   * अंतर्देशीय खारापन (राजस्थान, हरियाणा) और तटीय क्षेत्रों (तमिलनाडु, गुजरात) में अत्यधिक पंपिंग से समुद्री खारे पानी का मीठे जलभृतों में प्रवेश (Saline Water Ingress)।\n\n"
-                "> **निगरानी:** केंद्रीय भूजल बोर्ड (CGWB) और जल जीवन मिशन के तहत देश भर की प्रयोगशालाओं में इन मानकों की नियमित जांच की जाती है।"
-            )
-        return (
-            "### Major Groundwater Contamination Issues in India\n\n"
-            "According to the **Central Ground Water Board (CGWB) Water Quality in Shallow Aquifers** national report and the Bureau of Indian Standards (BIS 10500:2012), groundwater contamination in India encompasses both geogenic (naturally occurring) and anthropogenic (human-induced) hazards:\n\n"
-            "---\n\n"
-            "#### 1. Geogenic Arsenic Contamination:\n"
-            "* **Geographical Distribution:** Concentrated in the floodplains of the Ganga-Brahmaputra basin (West Bengal, Bihar, Eastern Uttar Pradesh, Assam, and Jharkhand).\n"
-            "* **Permissible Threshold:** Frequently exceeds the statutory BIS acceptable limit of **0.01 mg/L**, reaching toxic concentrations of 0.05 to 0.40 mg/L.\n"
-            "* **Hydrogeological Cause:** Reductive dissolution of arsenic-rich iron oxyhydroxides in Holocene shallow alluvial aquifers.\n\n"
-            "#### 2. Geogenic Fluoride Contamination:\n"
-            "* **Geographical Distribution:** Widespread across arid and semi-arid crystalline hard-rock terrain in Rajasthan, Gujarat, Andhra Pradesh, Telangana, and Western Madhya Pradesh.\n"
-            "* **Permissible Threshold:** Exceeds the BIS permissible threshold of **1.5 mg/L**, causing endemic dental and skeletal fluorosis.\n"
-            "* **Hydrogeological Cause:** Weathering and dissolution of fluorite ($CaF_2$), apatite, and biotite minerals in granitic and gneissic aquifers.\n\n"
-            "#### 3. Anthropogenic Nitrate Pollution:\n"
-            "* **Geographical Distribution:** Intensive agrarian tracts across Punjab, Haryana, and Western Uttar Pradesh, as well as unsewered peri-urban settlements.\n"
-            "* **Permissible Threshold:** Concentrations routinely surpass the maximum permissible BIS limit of **45 mg/L**.\n"
-            "* **Cause:** Heavy application of subsidized synthetic nitrogenous fertilizers (urea) coupled with untreated domestic sewage infiltration.\n\n"
-            "#### 4. Salinity & Total Dissolved Solids (TDS):\n"
-            "* **Inland Salinity:** High electrical conductivity ($EC > 3000 \\mu\\text{S/cm}$) in arid parts of Rajasthan, Haryana, and Gujarat.\n"
-            "* **Coastal Saltwater Ingress:** Heavy overdraft along coastal aquifers (Chennai, Saurashtra coast) reverses seaward hydraulic gradients, drawing marine saltwater into freshwater wells.\n\n"
-            "> **Monitoring and Remediation:** CGWB monitors chemical water quality annually through dedicated National Hydrograph Network sampling, while the Jal Jeevan Mission deploys community water purification plants (arsenic/fluoride removal units) in affected habitations."
-        )
+        res = get_intent_response("contamination", lang)
+        if res:
+            return res
+        return "### Major Groundwater Contamination Issues in India"
 
     def _build_chunk_synthesis_response(self, query: str, chunks: List[Dict[str, Any]], lang: str) -> str:
         """Synthesize answer directly from top retrieved chunks when intent is specialized."""
@@ -971,6 +727,55 @@ class AIService:
                 f"{context_bullets}\n\n"
                 "> **नोट:** सभी आंकड़े राष्ट्रीय भूजल आकलन दिशानिर्देशों (GEC-2015) के तहत सत्यापित हैं।"
             )
+        elif lang == "mr":
+            return (
+                "### केंद्रीय भूजल मंडळ (CGWB) प्रमाणित माहिती\n\n"
+                "IN-GRES आणि केंद्रीय भूजल मंडळाच्या अधिकृत वैज्ञानिक नोंदीनुसार:\n\n"
+                f"{context_bullets}\n\n"
+                "> **नोंद:** सर्व आकडेवारी राष्ट्रीय भूजल अंदाज मार्गदर्शक तत्त्वे (GEC-2015) नुसार प्रमाणित आहे."
+            )
+        elif lang == "gu":
+            return (
+                "### કેન્દ્રીય ભૂગર્ભ જળ બોર્ડ (CGWB) પ્રમાણિત માહિતી\n\n"
+                "IN-GRES અને કેન્દ્રીય ભૂગર્ભ જળ બોર્ડના સત્તાવાર વૈજ્ઞાનિક રેકોર્ડ મુજબ:\n\n"
+                f"{context_bullets}\n\n"
+                "> **નોંધ:** તમામ આંકડા રાષ્ટ્રીય ભૂગર્ભ જળ આકલન માર્ગદર્શિકા (GEC-2015) હેઠળ પ્રમાણિત છે."
+            )
+        elif lang == "bn":
+            return (
+                "### সেন্ট্রাল গ্রাউন্ড ওয়াটার বোর্ড (CGWB) যাচাইকৃত তথ্য\n\n"
+                "IN-GRES এবং সেন্ট্রাল গ্রাউন্ড ওয়াটার বোর্ডের সরকারি বৈজ্ঞানিক তথ্য অনুসারে:\n\n"
+                f"{context_bullets}\n\n"
+                "> **নোট:** সমস্ত পরিসংখ্যান জাতীয় ভূগর্ভস্থ জল মূল্যায়ন নির্দেশিকা (GEC-2015) অনুসারে যাচাইকৃত।"
+            )
+        elif lang == "te":
+            return (
+                "### సెంట్రల్ గ్రౌండ్ వాటర్ బోర్డ్ (CGWB) ధృవీకరించిన సమాచారం\n\n"
+                "IN-GRES మరియు కేంద్ర భూగర్భ జలాల బోర్డు అధికారిక రికార్డుల ప్రకారం:\n\n"
+                f"{context_bullets}\n\n"
+                "> **గమనిక:** అన్ని గణాంకాలు జాతీయ భూగర్భ జలాల అంచనా మార్గదర్శకాల (GEC-2015) ప్రకారం ధృవీకరించబడ్డాయి."
+            )
+        elif lang == "ta":
+            return (
+                "### மத்திய நிலத்தடி நீர் வாரியம் (CGWB) சரிபார்க்கப்பட்ட தகவல்\n\n"
+                "IN-GRES மற்றும் மத்திய நிலத்தடி நீர் வாரியத்தின் அதிகாரப்பூர்வ பதிவுகளின்படி:\n\n"
+                f"{context_bullets}\n\n"
+                "> **குறிப்பு:** அனைத்து புள்ளிவிவரங்களும் தேசிய நிலத்தடி நீர் மதிப்பீட்டு வழிகாட்டுதல்களின்படி (GEC-2015) சரிபார்க்கப்பட்டவை."
+            )
+        elif lang == "kn":
+            return (
+                "### ಕೇಂದ್ರ ಅಂತರ್ಜಲ ಮಂಡಳಿ (CGWB) ಪರಿಶೀಲಿಸಿದ ಮಾಹಿತಿ\n\n"
+                "IN-GRES ಮತ್ತು ಕೇಂದ್ರ ಅಂತರ್ಜಲ ಮಂಡಳಿಯ ಅಧಿಕೃತ ದಾಖಲೆಗಳ ಪ್ರಕಾರ:\n\n"
+                f"{context_bullets}\n\n"
+                "> **ಟಿಪ್ಪಣಿ:** ಎಲ್ಲಾ ಅಂಕಿಅಂಶಗಳು ರಾಷ್ಟ್ರೀಯ ಅಂತರ್ಜಲ ಮೌಲ್ಯಮಾಪನ ಮಾರ್ಗಸೂಚಿಗಳ (GEC-2015) ಅಡಿಯಲ್ಲಿ ಪರಿಶೀಲಿಸಲ್ಪಟ್ಟಿವೆ."
+            )
+        elif lang == "pa":
+            return (
+                "### ਕੇਂਦਰੀ ਧਰਤੀ ਹੇਠਲਾ ਪਾਣੀ ਬੋਰਡ (CGWB) ਪ੍ਰਮਾਣਿਤ ਜਾਣਕਾਰੀ\n\n"
+                "IN-GRES ਅਤੇ ਕੇਂਦਰੀ ਧਰਤੀ ਹੇਠਲਾ ਪਾਣੀ ਬੋਰਡ ਦੇ ਸਰਕਾਰੀ ਵਿਗਿਆਨਕ ਰਿਕਾਰਡ ਅਨੁਸਾਰ:\n\n"
+                f"{context_bullets}\n\n"
+                "> **ਨੋਟ:** ਸਾਰੇ ਅੰਕੜੇ ਰਾਸ਼ਟਰੀ ਧਰਤੀ ਹੇਠਲੇ ਪਾਣੀ ਦੇ ਮੁਲਾਂਕਣ ਦਿਸ਼ਾ-ਨਿਰਦੇਸ਼ਾਂ (GEC-2015) ਤਹਿਤ ਪ੍ਰਮਾਣਿਤ ਹਨ।"
+            )
         return (
             "### Verified Groundwater Intelligence (IN-GRES & CGWB)\n\n"
             "Based on the official Central Ground Water Board (CGWB) technical reports and database records:\n\n"
@@ -980,6 +785,9 @@ class AIService:
 
     def _generate_follow_ups(self, query: str, language: str) -> List[str]:
         q_lower = query.lower()
+
+        if language in SUPPORTED_INDIAN_LANGUAGES and language != "en" and language != "hi":
+            return get_follow_ups(language)
 
         if language == "hi":
             if bool(re.search(r'\b(cause|causes|karan|दोहन|गिरावट)\b', q_lower)):

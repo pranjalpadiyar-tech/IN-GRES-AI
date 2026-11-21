@@ -9,6 +9,15 @@ from app.services.groundwater_service import (
     SEED_STATIONS,
 )
 from app.models.groundwater import StateGroundwaterMetric, GroundwaterSummaryResponse
+from app.services.multilingual_content import (
+    get_label,
+    get_category_name,
+    format_national_response,
+    format_state_response,
+    LABELS,
+    SUPPORTED_INDIAN_LANGUAGES,
+)
+
 
 class LocationLevel(str, Enum):
     AREA = "area"
@@ -741,12 +750,9 @@ class LocationService:
 
         # 1. Unknown / No Data Case
         if not metrics.has_data:
-            if lang == "hi":
-                return (
-                    f"### {entity.raw_matched.title()} भूजल जानकारी अनुपलब्ध\n\n"
-                    f"केंद्रीय भूजल बोर्ड (CGWB) और IN-GRES डेटाबेस में **'{entity.raw_matched.title()}'** के लिए कोई आधिकारिक भूजल निगरानी स्टेशन या रिकॉर्ड उपलब्ध नहीं है।\n\n"
-                    f"> **सुझाव:** कृपया जिले (जैसे इंदौर, भोपाल, जयपुर) या राज्य (जैसे मध्य प्रदेश, राजस्थान) का नाम दर्ज करके पुनः प्रयास करें।"
-                )
+            if lang in SUPPORTED_INDIAN_LANGUAGES and lang != "en":
+                msg = LABELS["unknown_location"].get(lang, LABELS["unknown_location"]["en"])
+                return f"### {entity.raw_matched.title()}\n\n**'{entity.raw_matched.title()}'** {msg}"
             return (
                 f"### Groundwater Intelligence: '{entity.raw_matched.title()}'\n\n"
                 f"No verified hydrogeological records or CGWB monitoring stations were found for **'{entity.raw_matched.title()}'** in the official IN-GRES database.\n\n"
@@ -755,23 +761,9 @@ class LocationService:
 
         # 2. National Level
         if entity.level == LocationLevel.NATIONAL and metrics.national_metric:
+            if lang in SUPPORTED_INDIAN_LANGUAGES:
+                return format_national_response(metrics.national_metric, lang)
             nat = metrics.national_metric
-            if lang == "hi":
-                return (
-                    "### भारत: राष्ट्रीय भूजल स्थिति (CGWB 2024)\n\n"
-                    "केंद्रीय भूजल बोर्ड (CGWB) और जल शक्ति मंत्रालय के राष्ट्रीय मूल्यांकन 2024 के अनुसार भारत का भूजल विवरण:\n\n"
-                    f"* **कुल वार्षिक भूजल पुनर्भरण:** **{nat.get('total_annual_recharge_bcm')} BCM** (अरब घन मीटर)\n"
-                    f"* **वार्षिक दोहन योग्य भूजल संसाधन:** **{nat.get('annual_extractable_resource_bcm')} BCM**\n"
-                    f"* **कुल वार्षिक भूजल निष्कर्षण:** **{nat.get('total_extraction_bcm')} BCM**\n"
-                    f"* **राष्ट्रीय भूजल निष्कर्षण दर (Stage of Extraction):** **{nat.get('national_stage_of_extraction_pct')}%** (श्रेणी: **सुरक्षित / Safe**)\n\n"
-                    "#### 7,098 मूल्यांकन इकाइयों का राष्ट्रीय वर्गीकरण:\n"
-                    f"* **सुरक्षित (Safe):** {nat.get('safe_pct')}%\n"
-                    f"* **अर्ध-नाजुक (Semi-Critical):** {nat.get('semi_critical_pct')}%\n"
-                    f"* **नाजुक (Critical):** {nat.get('critical_pct')}%\n"
-                    f"* **अति-दोहित (Over-Exploited):** {nat.get('over_exploited_pct')}%\n"
-                    f"* **लवणीय (Saline):** {nat.get('saline_pct')}%\n\n"
-                    "> **स्रोत:** Dynamic Ground Water Resources Assessment of India (GEC-2015)."
-                )
             return (
                 "### National Groundwater Assessment of India (CGWB 2024)\n\n"
                 "According to the official Central Ground Water Board (CGWB) and Ministry of Jal Shakti National Assessment:\n\n"
@@ -796,23 +788,8 @@ class LocationService:
                 sm.get("critical_units", 0) + sm.get("over_exploited_units", 0) + sm.get("saline_units", 0)
             )
             st_name = entity.state or sm.get("state", "State")
-            st_hindi = HINDI_CITY_NAMES.get(st_name, st_name)
-            if lang == "hi":
-                return (
-                    f"### {st_hindi} भूजल संसाधन मूल्यांकन (CGWB 2024)\n\n"
-                    f"केंद्रीय भूजल बोर्ड (CGWB) और IN-GRES के नवीनतम आधिकारिक आंकड़ों के अनुसार, **{st_hindi} ({st_name})** का भूजल विवरण:\n\n"
-                    f"* **वार्षिक भूजल पुनर्भरण:** **{sm.get('total_recharge_bcm')} BCM**\n"
-                    f"* **कुल वार्षिक निष्कर्षण:** **{sm.get('total_extraction_bcm')} BCM**\n"
-                    f"* **भूजल दोहन की स्थिति (Stage of Extraction):** **{sm.get('stage_of_extraction_pct')}%** (समग्र श्रेणी: **{sm.get('dominant_category', 'SAFE').title()}**)\n\n"
-                    f"#### मूल्यांकन इकाइयों का विवरण (कुल {total_units} इकाइयाँ):\n"
-                    f"* **सुरक्षित (Safe):** {sm.get('safe_units')} ब्लॉक\n"
-                    f"* **अर्ध-नाजुक (Semi-Critical):** {sm.get('semi_critical_units')} ब्लॉक\n"
-                    f"* **नाजुक (Critical):** {sm.get('critical_units')} ब्लॉक\n"
-                    f"* **अति-दोहित (Over-Exploited):** {sm.get('over_exploited_units')} ब्लॉक\n"
-                    f"* **लवणीय (Saline):** {sm.get('saline_units')} ब्लॉक\n\n"
-                    f"**क्षेत्रीय संवेदनशीलता:** मालवा पठार के पश्चिमी जिले (विशेष रूप से इंदौर और उज्जैन) सघन नलकूप सिंचाई के कारण स्थानीय रूप से अति-दोहित (Over-Exploited) श्रेणी में हैं।\n\n"
-                    f"> **सत्यापित स्रोत:** CGWB राष्ट्रीय भूजल संसाधन आकलन (2024)। विस्तृत ब्लॉक स्तर हेतु GIS मैप देखें।"
-                )
+            if lang in SUPPORTED_INDIAN_LANGUAGES:
+                return format_state_response(sm, st_name, total_units, lang)
             return (
                 f"### Groundwater Assessment of {st_name} (CGWB 2024)\n\n"
                 f"According to the Central Ground Water Board (CGWB) & IN-GRES National Assessment, the hydrogeological status of **{st_name}** is as follows:\n\n"
@@ -831,14 +808,113 @@ class LocationService:
 
         # 4. City, District, or Area Specific Response
         loc_title_raw = entity.area if entity.level == LocationLevel.AREA and not metrics.parent_fallback_used else (entity.city or entity.district)
-        loc_title_hindi = HINDI_CITY_NAMES.get(loc_title_raw, loc_title_raw)
-        parent_state_hindi = HINDI_CITY_NAMES.get(entity.state, entity.state)
-        
-        parent_info_en = f"{entity.district}, {entity.state}" if entity.district != entity.city else f"{entity.state}"
-        parent_info_hi = f"{parent_state_hindi}"
+        loc_title_local = HINDI_CITY_NAMES.get(loc_title_raw, loc_title_raw) if lang == "hi" else loc_title_raw
 
+        if lang in SUPPORTED_INDIAN_LANGUAGES and lang != "en":
+            # Multilingual Localized Format (mr, gu, bn, te, ta, kn, pa, hi)
+            st_bullets = []
+            for s in metrics.stations[:5]:
+                st_name = s.get("station_name", "Monitoring Station")
+                st_code = s.get("station_code") or s.get("station_id", "")
+                pre = s.get("pre_monsoon_mbgl")
+                post = s.get("post_monsoon_mbgl")
+                fluc = s.get("fluctuation_mbgl")
+                soe = s.get("stage_of_extraction_pct", "N/A")
+                cat_raw = s.get("category", "N/A")
+                cat_localized = get_category_name(cat_raw, lang)
+                basin = s.get("basin", "River Basin")
+                recharge = s.get("recharge_ham") or s.get("recharge_mcm")
+                extraction = s.get("extraction_ham") or s.get("extraction_mcm")
+
+                pre_lbl = get_label("pre_monsoon", lang).replace(":", "")
+                post_lbl = get_label("post_monsoon", lang).replace(":", "")
+                fluc_lbl = get_label("fluctuation", lang).replace(":", "")
+                soe_lbl = get_label("stage_of_extraction", lang).replace(":", "")
+                cat_lbl = get_label("classification", lang).replace(":", "")
+                recharge_lbl = get_label("annual_recharge", lang).replace(":", "")
+                extraction_lbl = get_label("annual_extraction", lang).replace(":", "")
+
+                if pre is not None:
+                    st_bullets.append(
+                        f"* **{st_name}** (`{st_code}` | {basin}):\n"
+                        f"  - {pre_lbl}: **{pre} mbgl** | {post_lbl}: **{post or 'N/A'} mbgl** ({fluc_lbl}: **{fluc or 'N/A'} mbgl**)\n"
+                        f"  - {soe_lbl}: **{soe}%** | {cat_lbl}: **{cat_localized}**"
+                    )
+                else:
+                    unit_str = "ham" if s.get("recharge_ham") else "mcm"
+                    st_bullets.append(
+                        f"* **{st_name}** (`{st_code}`):\n"
+                        f"  - {soe_lbl}: **{soe}%** | {cat_lbl}: **{cat_localized}**\n"
+                        f"  - {recharge_lbl}: **{recharge or 'N/A'}** {unit_str} | {extraction_lbl}: **{extraction or 'N/A'}** {unit_str}"
+                    )
+
+            stations_str = "\n".join(st_bullets)
+            cat_summary = ", ".join([f"{count} {get_category_name(cat, lang)}" for cat, count in metrics.category_distribution.items()])
+
+            fallback_note = f"\n> {metrics.parent_fallback_message}\n" if metrics.parent_fallback_used else ""
+            disambiguation = f"\n> {entity.disambiguation_note}\n" if entity.disambiguation_note else ""
+            source_link = f" [{metrics.source_document or 'Dataset'}]({metrics.source_url})" if metrics.source_url else ""
+
+            soe_lbl = get_label("stage_of_extraction", lang)
+            cat_lbl = get_label("classification", lang)
+            dom_cat_localized = get_category_name(metrics.dominant_category, lang)
+
+            obs_lines = [
+                f"* **{soe_lbl}** **{metrics.avg_stage_of_extraction}%**",
+                f"* **{cat_lbl}** **{dom_cat_localized}** ({cat_summary})",
+            ]
+
+            if metrics.avg_pre_monsoon is not None:
+                mbgl_u = get_label("mbgl_unit", lang)
+                pre_lbl = get_label("pre_monsoon", lang)
+                post_lbl = get_label("post_monsoon", lang)
+                fluc_lbl = get_label("fluctuation", lang)
+                obs_lines.insert(0, f"* **{pre_lbl}** **{metrics.avg_pre_monsoon} {mbgl_u}**")
+                obs_lines.insert(1, f"* **{post_lbl}** **{metrics.avg_post_monsoon or 'N/A'} mbgl**")
+                obs_lines.insert(2, f"* **{fluc_lbl}** **{metrics.avg_fluctuation or 'N/A'} mbgl**")
+
+            if metrics.recharge_ham is not None:
+                rec_lbl = get_label("annual_recharge", lang)
+                ext_lbl = get_label("annual_extraction", lang)
+                obs_lines.append(f"* **{rec_lbl}** **{metrics.recharge_ham} ham**")
+                obs_lines.append(f"* **{ext_lbl}** **{metrics.extraction_ham or 'N/A'} ham**")
+
+            obs_str = "\n".join(obs_lines)
+
+            title_gw = get_label("title_gw_status", lang)
+            key_m_lbl = get_label("key_metrics", lang)
+            act_st_lbl = get_label("active_stations", lang)
+            ver_src_lbl = get_label("verified_source", lang)
+
+            subtitles = {
+                "mr": f"केंद्रीय भूजल मंडळ (CGWB) आणि IN-GRES च्या अधिकृत आकडेवारीनुसार ({metrics.reporting_year}) **{loc_title_local}** चा अहवाल:",
+                "gu": f"કેન્દ્રીય ભૂગર્ભ જળ બોર્ડ (CGWB) અને IN-GRES ના સત્તાવાર આંકડા ({metrics.reporting_year}) અનુસાર **{loc_title_local}** નો અહેવાલ:",
+                "bn": f"সেন্ট্রাল গ্রাউন্ড ওয়াটার বোর্ড (CGWB) এবং IN-GRES-এর সরকারি তথ্য ({metrics.reporting_year}) অনুসারে **{loc_title_local}**-এর বিবরণ:",
+                "te": f"సెంట్రల్ గ్రౌండ్ వాటర్ బోర్డ్ (CGWB) మరియు IN-GRES అధికారిక రికార్డుల ప్రకారం ({metrics.reporting_year}) **{loc_title_local}** వివరాలు:",
+                "ta": f"மத்திய நிலத்தடி நீர் வாரியம் (CGWB) மற்றும் IN-GRES அதிகாரப்பூர்வ தரவுகளின்படி ({metrics.reporting_year}) **{loc_title_local}** அறிக்கை:",
+                "kn": f"ಕೇಂದ್ರ ಅಂತರ್ಜಲ ಮಂಡಳಿ (CGWB) ಮತ್ತು IN-GRES ಅಧಿಕೃತ ದಾಖಲೆಗಳ ಪ್ರಕಾರ ({metrics.reporting_year}) **{loc_title_local}** ವಿವರಗಳು:",
+                "pa": f"ਕੇਂਦਰੀ ਧਰਤੀ ਹੇਠਲਾ ਪਾਣੀ ਬੋਰਡ (CGWB) ਅਤੇ IN-GRES ਦੇ ਸਰਕਾਰੀ ਅੰਕੜਿਆਂ ਅਨੁਸਾਰ ({metrics.reporting_year}) **{loc_title_local}** ਦਾ ਵੇਰਵਾ:",
+                "hi": f"केंद्रीय भूजल बोर्ड (CGWB) और IN-GRES के नवीनतम आधिकारिक आंकड़ों ({metrics.reporting_year}) के अनुसार **{loc_title_local}** का विवरण:",
+            }
+            subtitle = subtitles.get(lang, subtitles["hi"])
+
+            parent_str = f"({entity.district}, {entity.state})" if entity.district and entity.district != loc_title_raw else f"({entity.state})" if entity.state else ""
+
+            return (
+                f"### {loc_title_local} {title_gw} {parent_str}\n\n"
+                f"{subtitle}\n\n"
+                f"{disambiguation}"
+                f"{fallback_note}"
+                f"#### {key_m_lbl}\n"
+                f"{obs_str}\n\n"
+                f"#### {act_st_lbl}\n"
+                f"{stations_str}\n\n"
+                f"> **{ver_src_lbl}** {metrics.provenance}{source_link}."
+            )
+
+        # English Default Format
+        parent_info_en = f"{entity.district}, {entity.state}" if entity.district != entity.city else f"{entity.state}"
         st_bullets_en = []
-        st_bullets_hi = []
         for s in metrics.stations[:5]:
             st_name = s.get("station_name", "Monitoring Station")
             st_code = s.get("station_code") or s.get("station_id", "")
@@ -857,11 +933,6 @@ class LocationService:
                     f"  - Pre-Monsoon Depth: **{pre} mbgl** | Post-Monsoon Depth: **{post or 'N/A'} mbgl** (Rise: **{fluc or 'N/A'} mbgl**)\n"
                     f"  - Extraction Stage: **{soe}%** | Classification: **{cat}**"
                 )
-                st_bullets_hi.append(
-                    f"* **{st_name}** (`{st_code}` | बेसिन: {basin}):\n"
-                    f"  - प्री-मानसून गहराई: **{pre} mbgl** | पोस्ट-मानसून गहराई: **{post or 'N/A'} mbgl** (मौसमी सुधार: **{fluc or 'N/A'} mbgl**)\n"
-                    f"  - दोहन दर (Stage of Extraction): **{soe}%** | श्रेणी: **{cat}**"
-                )
             else:
                 unit_str = "ham (हेक्टेयर-मीटर)" if s.get("recharge_ham") else "mcm"
                 st_bullets_en.append(
@@ -869,65 +940,28 @@ class LocationService:
                     f"  - Stage of GW Extraction: **{soe}%** | Classification: **{cat}**\n"
                     f"  - Annual Recharge: **{recharge or 'N/A'}** {unit_str} | Annual Extraction: **{extraction or 'N/A'}** {unit_str}"
                 )
-                st_bullets_hi.append(
-                    f"* **{st_name}** (`{st_code}` | मूल्यांकन इकाई):\n"
-                    f"  - भूजल दोहन दर (Stage of Extraction): **{soe}%** | श्रेणी: **{cat}**\n"
-                    f"  - वार्षिक पुनर्भरण: **{recharge or 'N/A'}** {unit_str} | वार्षिक निष्कर्षण: **{extraction or 'N/A'}** {unit_str}"
-                )
 
         stations_str_en = "\n".join(st_bullets_en)
-        stations_str_hi = "\n".join(st_bullets_hi)
-
         cat_summary_en = ", ".join([f"{count} {cat}" for cat, count in metrics.category_distribution.items()])
-        cat_summary_hi = ", ".join([f"{count} {cat}" for cat, count in metrics.category_distribution.items()])
-
         fallback_note_en = f"\n> **Area Coverage Note:** {metrics.parent_fallback_message}\n" if metrics.parent_fallback_used else ""
-        fallback_note_hi = f"\n> **इलाका कवरेज नोट:** {metrics.parent_fallback_message}\n" if metrics.parent_fallback_used else ""
-
         disambiguation_en = f"\n> {entity.disambiguation_note}\n" if entity.disambiguation_note else ""
-        disambiguation_hi = f"\n> {entity.disambiguation_note}\n" if entity.disambiguation_note else ""
-
         source_link = f" [{metrics.source_document or 'Dataset'}]({metrics.source_url})" if metrics.source_url else ""
 
-        # Format observation summary
         obs_lines_en = [
             f"* **Stage of Ground Water Extraction:** **{metrics.avg_stage_of_extraction}%**",
             f"* **Hydrogeological Classification:** **{metrics.dominant_category}** ({cat_summary_en})",
-        ]
-        obs_lines_hi = [
-            f"* **भूजल दोहन दर (Stage of Extraction):** **{metrics.avg_stage_of_extraction}%**",
-            f"* **समग्र वर्गीकरण श्रेणी (Category):** **{metrics.dominant_category}** ({cat_summary_hi})",
         ]
 
         if metrics.avg_pre_monsoon is not None:
             obs_lines_en.insert(0, f"* **Pre-Monsoon Water Table Depth:** **{metrics.avg_pre_monsoon} mbgl** (meters below ground level)")
             obs_lines_en.insert(1, f"* **Post-Monsoon Water Table Depth:** **{metrics.avg_post_monsoon or 'N/A'} mbgl**")
             obs_lines_en.insert(2, f"* **Seasonal Monsoon Water Level Rise:** **{metrics.avg_fluctuation or 'N/A'} mbgl**")
-            obs_lines_hi.insert(0, f"* **प्री-मानसून जलस्तर गहराई:** **{metrics.avg_pre_monsoon} mbgl** (मीटर भूतल नीचे)")
-            obs_lines_hi.insert(1, f"* **पोस्ट-मानसून जलस्तर गहराई:** **{metrics.avg_post_monsoon or 'N/A'} mbgl**")
-            obs_lines_hi.insert(2, f"* **मानसून पुनर्भरण सुधार (Fluctuation):** **{metrics.avg_fluctuation or 'N/A'} mbgl**")
 
         if metrics.recharge_ham is not None:
             obs_lines_en.append(f"* **Total Annual Groundwater Recharge:** **{metrics.recharge_ham} ham** (Hectare-meters)")
             obs_lines_en.append(f"* **Total Annual Groundwater Extraction:** **{metrics.extraction_ham or 'N/A'} ham**")
-            obs_lines_hi.append(f"* **कुल वार्षिक भूजल पुनर्भरण:** **{metrics.recharge_ham} ham** (हेक्टेयर-मीटर)")
-            obs_lines_hi.append(f"* **कुल वार्षिक भूजल निष्कर्षण:** **{metrics.extraction_ham or 'N/A'} ham**")
 
         obs_str_en = "\n".join(obs_lines_en)
-        obs_str_hi = "\n".join(obs_lines_hi)
-
-        if lang == "hi":
-            return (
-                f"### {loc_title_hindi} ({loc_title_raw}) भूजल स्थिति एवं संसाधन विवरण ({parent_info_hi})\n\n"
-                f"केंद्रीय भूजल बोर्ड (CGWB) और IN-GRES के नवीनतम आधिकारिक आंकड़ों ({metrics.reporting_year}) के अनुसार **{loc_title_hindi}** का विवरण:\n\n"
-                f"{disambiguation_hi}"
-                f"{fallback_note_hi}"
-                f"#### मुख्य जलवैज्ञानिक मापदंड:\n"
-                f"{obs_str_hi}\n\n"
-                f"#### सक्रिय CGWB निगरानी एवं मूल्यांकन इकाइयाँ:\n"
-                f"{stations_str_hi}\n\n"
-                f"> **सत्यापित स्रोत:** {metrics.provenance}{source_link}। आकलन वर्ष: {metrics.reporting_year}।"
-            )
 
         return (
             f"### Groundwater Status of {loc_title_raw} ({parent_info_en})\n\n"

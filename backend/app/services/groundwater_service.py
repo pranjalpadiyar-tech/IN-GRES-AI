@@ -319,6 +319,10 @@ class GroundwaterService:
         loc1 = data1["location"]
         loc2 = data2["location"]
 
+        if language in ["mr", "gu", "bn", "te", "ta", "kn", "pa"]:
+            from app.services.multilingual_content import format_comparison_multilingual
+            return format_comparison_multilingual(comp, language)
+
         if language == "hi":
             return (
                 f"### भूजल तुलना: {loc1} बनाम {loc2} (CGWB 2024)\n\n"
@@ -357,6 +361,10 @@ class GroundwaterService:
     def format_trend_response(self, trend: HistoricalLocationTrend, language: str = "en") -> str:
         """Render multi-year historical trend report formatted in Markdown."""
         loc = trend.location
+
+        if language in ["mr", "gu", "bn", "te", "ta", "kn", "pa"]:
+            from app.services.multilingual_content import format_trend_multilingual
+            return format_trend_multilingual(trend, language)
 
         if not trend.has_sufficient_data:
             if language == "hi":
