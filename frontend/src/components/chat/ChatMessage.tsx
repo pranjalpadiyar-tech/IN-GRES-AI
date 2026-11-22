@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Copy,
   Check,
@@ -7,10 +7,13 @@ import {
   RotateCcw,
   Droplets,
   User,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { Message } from '../../types';
 import { SourceCitation } from './SourceCitation';
 import { useChat } from '../../context/ChatContext';
+import { voiceAssistant } from '../../services/voiceAssistant';
 
 interface ChatMessageProps {
   message: Message;
@@ -21,6 +24,31 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
   const { submitFeedback, sendMessage } = useChat();
   const [copied, setCopied] = useState(false);
   const [localFeedback, setLocalFeedback] = useState<number | undefined>(message.feedback);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  useEffect(() => {
+    const checkStatus = () => {
+      setIsSpeaking(voiceAssistant.getSpeakingMessageId() === message.id);
+    };
+    const timer = setInterval(checkStatus, 250);
+    return () => clearInterval(timer);
+  }, [message.id]);
+
+  const handleToggleSpeech = () => {
+    if (isSpeaking) {
+      voiceAssistant.stopSpeaking();
+      setIsSpeaking(false);
+    } else {
+      setIsSpeaking(true);
+      voiceAssistant.speak(
+        message.content,
+        message.id,
+        undefined,
+        () => setIsSpeaking(true),
+        () => setIsSpeaking(false)
+      );
+    }
+  };
 
   const handleCopy = () => {
     navigator.clipboard.writeText(message.content);
@@ -273,6 +301,27 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
             >
               {copied ? <Check className="w-3.5 h-3.5 text-[#69c99a]" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copied ? 'Copied' : 'Copy'}</span>
+            </button>
+
+            {/* Voice Assistant Playback Button */}
+            <button
+              onClick={handleToggleSpeech}
+              className={`btn-tactile-secondary px-2.5 py-1 rounded-full text-[11px] gap-1.5 transition-all ${
+                isSpeaking ? '!text-[#65d8e8] !bg-[#65d8e8]/20 !border-[#65d8e8]/40 shadow-[0_0_12px_rgba(101,216,232,0.3)]' : ''
+              }`}
+              title={isSpeaking ? "Stop Voice Playback / रोकें" : "Listen in Hindi/English / आवाज़ में सुनें"}
+            >
+              {isSpeaking ? (
+                <>
+                  <VolumeX className="w-3.5 h-3.5 text-[#65d8e8] animate-pulse" />
+                  <span>Stop / रोकें</span>
+                </>
+              ) : (
+                <>
+                  <Volume2 className="w-3.5 h-3.5 text-[#65d8e8]" />
+                  <span>Listen / सुनें</span>
+                </>
+              )}
             </button>
           </div>
 

@@ -57,6 +57,9 @@ LANGUAGE_DETECTION_RULES = [
     # Explicit Hindi phrases & script
     (re.compile(r'\b(hindi|hindee|in\s+hindi|simple\s+hindi|hindi\s+me|hindi\s+mein|shuddh\s+hindi|हिन्दी|हिंदी|हिन्दी\s+में|हिंदी\s+में)\b', re.IGNORECASE), "hi"),
 
+    # Common conversational Hindi/Hinglish speech queries (Voice Assistant inputs)
+    (re.compile(r'\b(kya\s+hai|kya\s+hota\s+hai|batao|bataiye|bata\s+do|paani|pani|jalstar|kitna\s+hai|kitni\s+hai|fayde|laabh|karan|kaise\s+badhaye|kaise\s+kare|stithi|sthiti|iski\s+stithi|chahiye)\b', re.IGNORECASE), "hi"),
+
     # Explicit Malayalam, Odia, Urdu, English
     (re.compile(r'\b(malayalam|in\s+malayalam|malayalathil|മലയാളം)\b', re.IGNORECASE), "ml"),
     (re.compile(r'\b(odia|oriya|in\s+odia|in\s+oriya|ଓଡ଼ିଆ)\b', re.IGNORECASE), "or"),
@@ -80,7 +83,7 @@ LANGUAGE_DETECTION_RULES = [
     (re.compile(r'[\u0600-\u06FF]'), "ur"),  # Urdu (Arabic-Persian script)
 
     # PRIORITY 3: Devanagari dialect check (Marathi keywords vs default Hindi)
-    (re.compile(r'(म्हणजे|काय|सांगा|सांग|कसे|झाले|आहे|नाही|पाणी|माहिती|भूजल|पातळी|[\u0933])'), "mr"),
+    (re.compile(r'(म्हणजे|सांगा|सांग\b|कसे|झाले|आहे|नाही|पाणी|पातळी|मध्ये|कशी|करणारे|[\u0933])'), "mr"),
     (re.compile(r'[\u0900-\u097F]'), "hi"),  # Devanagari default (Hindi)
 ]
 
