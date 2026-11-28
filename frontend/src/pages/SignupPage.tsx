@@ -3,7 +3,6 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AuthShell } from '../components/auth/AuthShell';
-import { INDIAN_LANGUAGES } from '../i18n';
 
 const STRENGTH_LABELS = ['Very weak', 'Weak', 'Fair', 'Good', 'Strong', 'Very strong'];
 const STRENGTH_COLORS = ['#ef7777', '#ef7777', '#e7b66b', '#e7b66b', '#69c99a', '#65d8e8'];
@@ -16,9 +15,6 @@ export const SignupPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [preferredLanguage, setPreferredLanguage] = useState('en');
-  const [organization, setOrganization] = useState('');
-  const [agreeTerms, setAgreeTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,10 +52,6 @@ export const SignupPage: React.FC = () => {
       setError('Passwords do not match.');
       return;
     }
-    if (!agreeTerms) {
-      setError('You must agree to the Terms of Service and Privacy Policy.');
-      return;
-    }
 
     setLoading(true);
     try {
@@ -67,8 +59,7 @@ export const SignupPage: React.FC = () => {
         name: name.trim(),
         email: email.trim(),
         password,
-        preferred_language: preferredLanguage,
-        organization: organization.trim() || undefined,
+        preferred_language: 'en',
       });
       setSuccess(true);
       setTimeout(() => navigate('/chat'), 1200);
@@ -114,7 +105,7 @@ export const SignupPage: React.FC = () => {
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#e0e0d7] outline-none transition placeholder:text-[#616162] focus:border-[#65d8e8]/50 focus:ring-2 focus:ring-[#65d8e8]/20"
-            placeholder="Dr. Rajesh Verma"
+            placeholder="Enter your name"
           />
         </div>
 
@@ -125,7 +116,7 @@ export const SignupPage: React.FC = () => {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#e0e0d7] outline-none transition placeholder:text-[#616162] focus:border-[#65d8e8]/50 focus:ring-2 focus:ring-[#65d8e8]/20"
-            placeholder="you@domain.gov.in"
+            placeholder="Enter your mail"
           />
         </div>
 
@@ -181,57 +172,6 @@ export const SignupPage: React.FC = () => {
             </div>
           </div>
         )}
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#9b9b9b]">
-              Preferred language
-            </label>
-            <select
-              value={preferredLanguage}
-              onChange={(e) => setPreferredLanguage(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[#111312] px-3 py-3 text-sm text-[#e0e0d7] outline-none focus:border-[#65d8e8]/50"
-            >
-              {INDIAN_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code} className="bg-[#111312] text-[#e0e0d7]">
-                  {lang.name} ({lang.nativeName})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#9b9b9b]">
-              Organization <span className="text-[#616162]">(opt.)</span>
-            </label>
-            <input
-              value={organization}
-              onChange={(e) => setOrganization(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#e0e0d7] outline-none transition placeholder:text-[#616162] focus:border-[#65d8e8]/50"
-              placeholder="CGWB / Ministry"
-            />
-          </div>
-        </div>
-
-        <label className="flex items-start gap-2 text-xs text-[#9b9b9b] cursor-pointer pt-1">
-          <input
-            type="checkbox"
-            checked={agreeTerms}
-            onChange={(e) => setAgreeTerms(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-white/10 text-[#65d8e8] focus:ring-[#65d8e8] accent-[#65d8e8]"
-          />
-          <span>
-            I agree to the{' '}
-            <Link to="/" className="text-[#65d8e8] underline">
-              Terms of Service
-            </Link>{' '}
-            and acknowledge the{' '}
-            <Link to="/" className="text-[#65d8e8] underline">
-              Privacy Policy
-            </Link>
-            .
-          </span>
-        </label>
 
         <button
           type="submit"
