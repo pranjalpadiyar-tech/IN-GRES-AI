@@ -6,7 +6,10 @@ import urllib.parse
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timezone, timedelta
 import httpx
-from bs4 import BeautifulSoup
+try:
+    from bs4 import BeautifulSoup
+except ImportError:
+    BeautifulSoup = None
 
 from app.core.config import settings
 from app.models.source import SearchResultItem, SourceCategory, CredibilityTier
@@ -133,7 +136,7 @@ class WebSearchService:
         try:
             async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
                 resp = await client.post(search_url, data=params, headers=self.headers)
-                if resp.status_code == 200:
+                if resp.status_code == 200 and BeautifulSoup is not None:
                     soup = BeautifulSoup(resp.text, "html.parser")
                     links = soup.find_all("a", class_="result__snippet")
                     titles = soup.find_all("a", class_="result__url")
@@ -188,7 +191,7 @@ class WebSearchService:
         try:
             async with httpx.AsyncClient(timeout=12.0) as client:
                 resp = await client.post(url, json=payload)
-                if resp.status_code == 200:
+                if resp.status_code == 200 and BeautifulSoup is not None:
                     data = resp.json()
                     out = []
                     for item in data.get("results", []):
@@ -220,7 +223,7 @@ class WebSearchService:
         try:
             async with httpx.AsyncClient(timeout=12.0) as client:
                 resp = await client.get(url, params=params)
-                if resp.status_code == 200:
+                if resp.status_code == 200 and BeautifulSoup is not None:
                     data = resp.json()
                     out = []
                     for item in data.get("organic_results", []):
