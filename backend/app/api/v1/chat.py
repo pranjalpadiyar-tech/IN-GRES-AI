@@ -32,50 +32,62 @@ async def send_chat_message(
     now = datetime.now(timezone.utc)
     conv_id = chat_req.conversation_id
     conv = None
+    formatted_history = []
     
-    # 1. Resolve or create conversation
-    if conv_id:
-        try:
-            conv = db.conversations.find_one({"_id": ObjectId(conv_id)})
-            if conv and conv.get("user_id") not in [user_id, "guest"]:
+    # 1. Resolve or create conversation if DB is available
+    if db is not None:
+        if conv_id:
+            try:
+                conv = db.conversations.find_one({"_id": ObjectId(conv_id)})
+                if conv and conv.get("user_id") not in [user_id, "guest"]:
+                    conv = None
+            except Exception:
                 conv = None
+
+        if not conv:
+            generated_title = chat_req.message[:45].strip()
+            if len(chat_req.message) > 45:
+                generated_title += "..."
+                
+            conv_doc = {
+                "user_id": user_id,
+                "title": generated_title,
+                "pinned": False,
+                "message_count": 0,
+                "created_at": now,
+                "updated_at": now,
+                "last_message_preview": chat_req.message[:80],
+            }
+            try:
+                res = db.conversations.insert_one(conv_doc)
+                conv_id = str(res.inserted_id)
+            except Exception:
+                conv_id = conv_id or f"ephem_{int(now.timestamp())}"
+
+        # 2. Retrieve prior conversation history for contextual memory
+        try:
+            history_cursor = db.messages.find({"conversation_id": conv_id}).sort("created_at", -1).limit(6)
+            history_docs = list(history_cursor)[::-1]
+            formatted_history = [{"role": m["role"], "content": m["content"]} for m in history_docs]
         except Exception:
-            conv = None
+            formatted_history = []
 
-    if not conv:
-        # Generate initial title from user query
-        generated_title = chat_req.message[:45].strip()
-        if len(chat_req.message) > 45:
-            generated_title += "..."
-            
-        conv_doc = {
-            "user_id": user_id,
-            "title": generated_title,
-            "pinned": False,
-            "message_count": 0,
-            "created_at": now,
-            "updated_at": now,
-            "last_message_preview": chat_req.message[:80],
-        }
-        res = db.conversations.insert_one(conv_doc)
-        conv_id = str(res.inserted_id)
-
-    # 2. Retrieve prior conversation history for contextual memory
-    history_cursor = db.messages.find({"conversation_id": conv_id}).sort("created_at", -1).limit(6)
-    history_docs = list(history_cursor)[::-1]
-    formatted_history = [{"role": m["role"], "content": m["content"]} for m in history_docs]
-
-    # 3. Persist new user message
-    user_msg_doc = {
-        "conversation_id": conv_id,
-        "role": MessageRole.USER.value,
-        "content": chat_req.message,
-        "citations": [],
-        "language": chat_req.language,
-        "created_at": now,
-        "feedback": None,
-    }
-    db.messages.insert_one(user_msg_doc)
+        # 3. Persist new user message
+        try:
+            user_msg_doc = {
+                "conversation_id": conv_id,
+                "role": MessageRole.USER.value,
+                "content": chat_req.message,
+                "citations": [],
+                "language": chat_req.language,
+                "created_at": now,
+                "feedback": None,
+            }
+            db.messages.insert_one(user_msg_doc)
+        except Exception:
+            pass
+    else:
+        conv_id = conv_id or f"ephem_{int(now.timestamp())}"
 
     # 4. If streaming requested:
     if chat_req.stream:
@@ -92,29 +104,34 @@ async def send_chat_message(
                 yield f"data: {json.dumps({'token': chunk})}\n\n"
                 await asyncio.sleep(0.012)
 
-            # Save assistant message
-            asst_msg_doc = {
-                "conversation_id": conv_id,
-                "role": MessageRole.ASSISTANT.value,
-                "content": full_response_text,
-                "citations": [c.model_dump() for c in citations],
-                "language": chat_req.language,
-                "created_at": datetime.now(timezone.utc),
-                "feedback": None,
-            }
-            res_asst = db.messages.insert_one(asst_msg_doc)
-            asst_id = str(res_asst.inserted_id)
+            asst_id = f"msg_{int(datetime.now(timezone.utc).timestamp())}"
+            if db is not None:
+                try:
+                    # Save assistant message
+                    asst_msg_doc = {
+                        "conversation_id": conv_id,
+                        "role": MessageRole.ASSISTANT.value,
+                        "content": full_response_text,
+                        "citations": [c.model_dump() for c in citations],
+                        "language": chat_req.language,
+                        "created_at": datetime.now(timezone.utc),
+                        "feedback": None,
+                    }
+                    res_asst = db.messages.insert_one(asst_msg_doc)
+                    asst_id = str(res_asst.inserted_id)
 
-            # Update conversation
-            msg_count = db.messages.count_documents({"conversation_id": conv_id})
-            db.conversations.update_one(
-                {"_id": ObjectId(conv_id)},
-                {"$set": {
-                    "updated_at": datetime.now(timezone.utc),
-                    "message_count": msg_count,
-                    "last_message_preview": full_response_text[:80],
-                }}
-            )
+                    # Update conversation
+                    msg_count = db.messages.count_documents({"conversation_id": conv_id})
+                    db.conversations.update_one(
+                        {"_id": ObjectId(conv_id)},
+                        {"$set": {
+                            "updated_at": datetime.now(timezone.utc),
+                            "message_count": msg_count,
+                            "last_message_preview": full_response_text[:80],
+                        }}
+                    )
+                except Exception:
+                    pass
 
             final_payload = {
                 "done": True,
@@ -142,28 +159,34 @@ async def send_chat_message(
         chat_req.message, formatted_history, chat_req.language, db=db
     )
 
-    asst_msg_doc = {
-        "conversation_id": conv_id,
-        "role": MessageRole.ASSISTANT.value,
-        "content": answer,
-        "citations": [c.model_dump() for c in citations],
-        "language": chat_req.language,
-        "created_at": datetime.now(timezone.utc),
-        "feedback": None,
-    }
-    res_asst = db.messages.insert_one(asst_msg_doc)
-    asst_id = str(res_asst.inserted_id)
+    asst_id = f"msg_{int(datetime.now(timezone.utc).timestamp())}"
+    asst_time = datetime.now(timezone.utc)
+    if db is not None:
+        try:
+            asst_msg_doc = {
+                "conversation_id": conv_id,
+                "role": MessageRole.ASSISTANT.value,
+                "content": answer,
+                "citations": [c.model_dump() for c in citations],
+                "language": chat_req.language,
+                "created_at": asst_time,
+                "feedback": None,
+            }
+            res_asst = db.messages.insert_one(asst_msg_doc)
+            asst_id = str(res_asst.inserted_id)
 
-    # Update conversation
-    msg_count = db.messages.count_documents({"conversation_id": conv_id})
-    db.conversations.update_one(
-        {"_id": ObjectId(conv_id)},
-        {"$set": {
-            "updated_at": datetime.now(timezone.utc),
-            "message_count": msg_count,
-            "last_message_preview": answer[:80],
-        }}
-    )
+            # Update conversation
+            msg_count = db.messages.count_documents({"conversation_id": conv_id})
+            db.conversations.update_one(
+                {"_id": ObjectId(conv_id)},
+                {"$set": {
+                    "updated_at": datetime.now(timezone.utc),
+                    "message_count": msg_count,
+                    "last_message_preview": answer[:80],
+                }}
+            )
+        except Exception:
+            pass
 
     return {
         "message": MessageResponse(
@@ -173,7 +196,7 @@ async def send_chat_message(
             content=answer,
             citations=citations,
             language=chat_req.language,
-            created_at=asst_msg_doc["created_at"],
+            created_at=asst_time,
             feedback=None,
         ),
         "follow_ups": follow_ups,

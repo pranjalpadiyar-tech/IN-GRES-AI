@@ -91,6 +91,8 @@ def list_conversations(
     current_user: dict = Depends(get_current_user),
     db = Depends(get_db)
 ):
+    if db is None:
+        return []
     user_id = current_user["id"]
     query: dict = {"user_id": user_id}
     
@@ -122,6 +124,8 @@ def get_conversation_detail(
     db = Depends(get_db)
 ):
     user_id = current_user["id"]
+    if db is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
     try:
         conv = db.conversations.find_one({"_id": ObjectId(conversation_id)})
     except Exception:
@@ -180,6 +184,8 @@ def update_conversation(
     db = Depends(get_db)
 ):
     user_id = current_user["id"]
+    if db is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
     try:
         conv = db.conversations.find_one({"_id": ObjectId(conversation_id)})
     except Exception:
@@ -219,6 +225,8 @@ def delete_conversation(
     db = Depends(get_db)
 ):
     user_id = current_user["id"]
+    if db is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
     try:
         conv = db.conversations.find_one({"_id": ObjectId(conversation_id)})
     except Exception:

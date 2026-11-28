@@ -3,6 +3,7 @@ from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, Query, HTTPException, status
 from pydantic import BaseModel, Field
 from app.core.database import get_db
+from app.services.groundwater_service import STATE_METRICS, SEED_STATIONS
 
 router = APIRouter(prefix="/locations", tags=["India Geographical Locations"])
 
@@ -72,9 +73,27 @@ def search_locations(
     duplicate name disambiguation, and multi-lingual support.
     """
     clean_q = q.strip()
-    if db is None:
-        return LocationSearchResponse(total=0, query=clean_q, results=[])
     lower_q = clean_q.lower()
+    if db is None:
+        results = []
+        seen = set()
+        for s in SEED_STATIONS:
+            name = s.get("city") or s.get("district") or s.get("station_name") or ""
+            d_name = s.get("district") or ""
+            s_name = s.get("state") or ""
+            if (lower_q in name.lower() or lower_q in d_name.lower() or lower_q in s_name.lower()):
+                key = (d_name.lower(), s_name.lower())
+                if key not in seen:
+                    seen.add(key)
+                    results.append(LocationSearchResult(
+                        location_code=f"SEED_{abs(hash(key)) % 100000}",
+                        location_name=d_name or name,
+                        location_type="district",
+                        country="India",
+                        state_name=s_name,
+                        district_name=d_name,
+                    ))
+        return LocationSearchResponse(total=len(results), query=clean_q, results=results[:limit])
     
     query: Dict[str, Any] = {"is_active": True}
     
@@ -197,32 +216,31 @@ def search_locations(
         results=results
     )
 
-from app.services.groundwater_service import STATE_METRICS
-
 @router.get("/states", response_model=List[StateOption])
 def list_states(db = Depends(get_db)):
     """Retrieve all 36 Indian States and Union Territories with district counts."""
     states = []
-    try:
-        cursor = db.india_locations.find(
-            {"location_type": {"$in": ["state", "union_territory"]}}
-        ).sort("location_name", 1)
-        
-        for doc in cursor:
-            st_name = doc.get("state_name")
-            dist_count = db.india_locations.count_documents({
-                "location_type": "district",
-                "state_name": st_name
-            })
-            states.append(StateOption(
-                state_code=doc.get("state_code", ""),
-                state_name=st_name,
-                location_type=doc.get("location_type", "state"),
-                census_2011_code=doc.get("census_2011_code"),
-                district_count=dist_count
-            ))
-    except Exception:
-        pass
+    if db is not None:
+        try:
+            cursor = db.india_locations.find(
+                {"location_type": {"$in": ["state", "union_territory"]}}
+            ).sort("location_name", 1)
+            
+            for doc in cursor:
+                st_name = doc.get("state_name")
+                dist_count = db.india_locations.count_documents({
+                    "location_type": "district",
+                    "state_name": st_name
+                })
+                states.append(StateOption(
+                    state_code=doc.get("state_code", ""),
+                    state_name=st_name,
+                    location_type=doc.get("location_type", "state"),
+                    census_2011_code=doc.get("census_2011_code"),
+                    district_count=dist_count
+                ))
+        except Exception:
+            pass
 
     if not states:
         for m in STATE_METRICS:
@@ -254,18 +272,19 @@ def list_districts(
         query["state_code"] = state_code
         
     districts = []
-    try:
-        cursor = db.india_locations.find(query).sort("district_name", 1)
-        for doc in cursor:
-            districts.append(DistrictOption(
-                district_code=doc.get("district_code", ""),
-                district_name=doc.get("district_name", doc.get("location_name", "")),
-                state_code=doc.get("state_code"),
-                state_name=doc.get("state_name", ""),
-                census_2011_code=doc.get("census_2011_code"),
-            ))
-    except Exception:
-        pass
+    if db is not None:
+        try:
+            cursor = db.india_locations.find(query).sort("district_name", 1)
+            for doc in cursor:
+                districts.append(DistrictOption(
+                    district_code=doc.get("district_code", ""),
+                    district_name=doc.get("district_name", doc.get("location_name", "")),
+                    state_code=doc.get("state_code"),
+                    state_name=doc.get("state_name", ""),
+                    census_2011_code=doc.get("census_2011_code"),
+                ))
+        except Exception:
+            pass
 
     if not districts:
         seen = set()
@@ -300,15 +319,19 @@ def list_subdistricts(
     if state_name and state_name != "All":
         query["state_name"] = {"$regex": f"^{re.escape(state_name)}$", "$options": "i"}
         
-    cursor = db.india_locations.find(query).sort("location_name", 1).limit(limit)
     subdistricts = []
-    for doc in cursor:
-        subdistricts.append({
-            "subdistrict_code": doc.get("subdistrict_code", ""),
-            "subdistrict_name": doc.get("location_name", ""),
-            "district_name": doc.get("district_name", ""),
-            "state_name": doc.get("state_name", ""),
-        })
+    if db is not None:
+        try:
+            cursor = db.india_locations.find(query).sort("location_name", 1).limit(limit)
+            for doc in cursor:
+                subdistricts.append({
+                    "subdistrict_code": doc.get("subdistrict_code", ""),
+                    "subdistrict_name": doc.get("location_name", ""),
+                    "district_name": doc.get("district_name", ""),
+                    "state_name": doc.get("state_name", ""),
+                })
+        except Exception:
+            pass
     return {"count": len(subdistricts), "subdistricts": subdistricts}
 
 @router.get("/blocks")
@@ -325,15 +348,19 @@ def list_blocks(
     if state_name and state_name != "All":
         query["state_name"] = {"$regex": f"^{re.escape(state_name)}$", "$options": "i"}
         
-    cursor = db.india_locations.find(query).sort("location_name", 1).limit(limit)
     blocks = []
-    for doc in cursor:
-        blocks.append({
-            "block_code": doc.get("block_code", ""),
-            "block_name": doc.get("location_name", ""),
-            "district_name": doc.get("district_name", ""),
-            "state_name": doc.get("state_name", ""),
-        })
+    if db is not None:
+        try:
+            cursor = db.india_locations.find(query).sort("location_name", 1).limit(limit)
+            for doc in cursor:
+                blocks.append({
+                    "block_code": doc.get("block_code", ""),
+                    "block_name": doc.get("location_name", ""),
+                    "district_name": doc.get("district_name", ""),
+                    "state_name": doc.get("state_name", ""),
+                })
+        except Exception:
+            pass
     return {"count": len(blocks), "blocks": blocks}
 
 @router.get("/cities")
@@ -350,24 +377,55 @@ def list_cities(
     if district_name and district_name != "All":
         query["district_name"] = {"$regex": f"^{re.escape(district_name)}$", "$options": "i"}
         
-    cursor = db.india_locations.find(query).sort("location_name", 1).limit(limit)
     cities = []
-    for doc in cursor:
-        cities.append({
-            "location_code": doc.get("location_code", ""),
-            "name": doc.get("location_name", ""),
-            "type": doc.get("location_type", ""),
-            "state": doc.get("state_name", ""),
-            "district": doc.get("district_name", ""),
-            "latitude": doc.get("latitude"),
-            "longitude": doc.get("longitude"),
-            "population": doc.get("population"),
-        })
+    if db is not None:
+        try:
+            cursor = db.india_locations.find(query).sort("location_name", 1).limit(limit)
+            for doc in cursor:
+                cities.append({
+                    "location_code": doc.get("location_code", ""),
+                    "name": doc.get("location_name", ""),
+                    "type": doc.get("location_type", ""),
+                    "state": doc.get("state_name", ""),
+                    "district": doc.get("district_name", ""),
+                    "latitude": doc.get("latitude"),
+                    "longitude": doc.get("longitude"),
+                    "population": doc.get("population"),
+                })
+        except Exception:
+            pass
+
+    if not cities:
+        seen_cities = set()
+        for s in SEED_STATIONS:
+            c = s.get("city") or s.get("area")
+            st = s.get("state", "")
+            dt = s.get("district", "")
+            if not c:
+                continue
+            if state_name and state_name != "All" and st.lower() != state_name.lower():
+                continue
+            if district_name and district_name != "All" and dt.lower() != district_name.lower():
+                continue
+            if c.lower() not in seen_cities:
+                seen_cities.add(c.lower())
+                cities.append({
+                    "location_code": f"SEED_{abs(hash(c)) % 100000}",
+                    "name": c,
+                    "type": "city",
+                    "state": st,
+                    "district": dt,
+                    "latitude": s.get("latitude"),
+                    "longitude": s.get("longitude"),
+                    "population": None,
+                })
     return {"count": len(cities), "cities": cities}
 
 @router.get("/hierarchy/{location_code}", response_model=LocationHierarchyResponse)
 def get_location_hierarchy(location_code: str, db = Depends(get_db)):
     """Retrieve the full administrative hierarchy tree for any Indian location."""
+    if db is None:
+        raise HTTPException(status_code=404, detail="Location database is operating in offline mode.")
     target = db.india_locations.find_one({"location_code": location_code})
     if not target:
         raise HTTPException(status_code=404, detail=f"Location with code '{location_code}' not found.")
@@ -431,74 +489,115 @@ def resolve_location_groundwater(location_name: str, db = Depends(get_db)):
     """
     clean_name = location_name.strip()
     
-    # 1. Resolve location in master geographical database
-    loc_doc = db.india_locations.find_one({
-        "$or": [
-            {"location_name_lower": clean_name.lower()},
-            {"location_name_local": clean_name},
-            {"location_code": clean_name.upper()},
-            {"pincode": clean_name}
-        ]
-    })
-    
     resolved_info = None
     target_state = None
     target_district = None
-    
-    if loc_doc:
-        target_state = loc_doc.get("state_name")
-        target_district = loc_doc.get("district_name")
-        resolved_info = {
-            "location_code": loc_doc.get("location_code"),
-            "location_name": loc_doc.get("location_name"),
-            "location_type": loc_doc.get("location_type"),
-            "state_name": target_state,
-            "district_name": target_district,
-            "subdistrict_name": loc_doc.get("subdistrict_name"),
-            "pincode": loc_doc.get("pincode"),
-            "coordinates": loc_doc.get("coordinates"),
-        }
-    
-    # 2. Query groundwater_data
-    gw_query: Dict[str, Any] = {}
-    if target_district:
-        gw_query = {
-            "$or": [
-                {"city": {"$regex": f"^{re.escape(clean_name)}$", "$options": "i"}},
-                {"area": {"$regex": re.escape(clean_name), "$options": "i"}},
-                {"district": {"$regex": f"^{re.escape(target_district)}$", "$options": "i"}},
-            ]
-        }
-    else:
-        gw_query = {
-            "$or": [
-                {"city": {"$regex": f"^{re.escape(clean_name)}$", "$options": "i"}},
-                {"area": {"$regex": re.escape(clean_name), "$options": "i"}},
-                {"district": {"$regex": f"^{re.escape(clean_name)}$", "$options": "i"}},
-                {"state": {"$regex": f"^{re.escape(clean_name)}$", "$options": "i"}},
-            ]
-        }
-        
-    observations = list(db.groundwater_data.find(gw_query).limit(100))
-    
-    # Format results
     stations_data = []
-    for obs in observations:
-        stations_data.append({
-            "station_code": obs.get("station_code") or obs.get("station_id"),
-            "station_name": obs.get("station_name"),
-            "city": obs.get("city") or obs.get("district"),
-            "district": obs.get("district"),
-            "state": obs.get("state"),
-            "pre_monsoon_mbgl": obs.get("pre_monsoon_mbgl") or obs.get("groundwater_depth"),
-            "post_monsoon_mbgl": obs.get("post_monsoon_mbgl"),
-            "fluctuation_mbgl": obs.get("fluctuation_mbgl"),
-            "stage_of_extraction_pct": obs.get("stage_of_extraction_pct"),
-            "category": obs.get("category"),
-            "latitude": obs.get("latitude"),
-            "longitude": obs.get("longitude"),
-        })
-        
+
+    if db is not None:
+        try:
+            # 1. Resolve location in master geographical database
+            loc_doc = db.india_locations.find_one({
+                "$or": [
+                    {"location_name_lower": clean_name.lower()},
+                    {"location_name_local": clean_name},
+                    {"location_code": clean_name.upper()},
+                    {"pincode": clean_name}
+                ]
+            })
+            
+            if loc_doc:
+                target_state = loc_doc.get("state_name")
+                target_district = loc_doc.get("district_name")
+                resolved_info = {
+                    "location_code": loc_doc.get("location_code"),
+                    "location_name": loc_doc.get("location_name"),
+                    "location_type": loc_doc.get("location_type"),
+                    "state_name": target_state,
+                    "district_name": target_district,
+                    "subdistrict_name": loc_doc.get("subdistrict_name"),
+                    "pincode": loc_doc.get("pincode"),
+                    "coordinates": loc_doc.get("coordinates"),
+                }
+            
+            # 2. Query groundwater_data
+            gw_query: Dict[str, Any] = {}
+            if target_district:
+                gw_query = {
+                    "$or": [
+                        {"city": {"$regex": f"^{re.escape(clean_name)}$", "$options": "i"}},
+                        {"area": {"$regex": re.escape(clean_name), "$options": "i"}},
+                        {"district": {"$regex": f"^{re.escape(target_district)}$", "$options": "i"}},
+                    ]
+                }
+            else:
+                gw_query = {
+                    "$or": [
+                        {"city": {"$regex": f"^{re.escape(clean_name)}$", "$options": "i"}},
+                        {"area": {"$regex": re.escape(clean_name), "$options": "i"}},
+                        {"district": {"$regex": f"^{re.escape(clean_name)}$", "$options": "i"}},
+                        {"state": {"$regex": f"^{re.escape(clean_name)}$", "$options": "i"}},
+                    ]
+                }
+                
+            observations = list(db.groundwater_data.find(gw_query).limit(100))
+            
+            for obs in observations:
+                stations_data.append({
+                    "station_code": obs.get("station_code") or obs.get("station_id"),
+                    "station_name": obs.get("station_name"),
+                    "city": obs.get("city") or obs.get("district"),
+                    "district": obs.get("district"),
+                    "state": obs.get("state"),
+                    "pre_monsoon_mbgl": obs.get("pre_monsoon_mbgl") or obs.get("groundwater_depth"),
+                    "post_monsoon_mbgl": obs.get("post_monsoon_mbgl"),
+                    "fluctuation_mbgl": obs.get("fluctuation_mbgl"),
+                    "stage_of_extraction_pct": obs.get("stage_of_extraction_pct"),
+                    "category": obs.get("category"),
+                    "latitude": obs.get("latitude"),
+                    "longitude": obs.get("longitude"),
+                })
+        except Exception:
+            pass
+
+    # If DB was None or returned no stations, search in SEED_STATIONS
+    if not stations_data:
+        cn_lower = clean_name.lower()
+        for s in SEED_STATIONS:
+            s_name = (s.get("station_name") or "").lower()
+            s_city = (s.get("city") or "").lower()
+            s_area = (s.get("area") or "").lower()
+            s_dist = (s.get("district") or "").lower()
+            s_state = (s.get("state") or "").lower()
+            
+            if (cn_lower in s_name or cn_lower == s_city or cn_lower in s_area or 
+                cn_lower == s_dist or cn_lower == s_state):
+                stations_data.append({
+                    "station_code": s.get("station_code") or s.get("station_id"),
+                    "station_name": s.get("station_name"),
+                    "city": s.get("city") or s.get("district"),
+                    "district": s.get("district"),
+                    "state": s.get("state"),
+                    "pre_monsoon_mbgl": s.get("pre_monsoon_mbgl") or s.get("groundwater_depth"),
+                    "post_monsoon_mbgl": s.get("post_monsoon_mbgl"),
+                    "fluctuation_mbgl": s.get("fluctuation_mbgl"),
+                    "stage_of_extraction_pct": s.get("stage_of_extraction_pct"),
+                    "category": s.get("category"),
+                    "latitude": s.get("latitude"),
+                    "longitude": s.get("longitude"),
+                })
+                if not resolved_info:
+                    resolved_info = {
+                        "location_code": f"SEED_{s.get('district')}",
+                        "location_name": clean_name.capitalize(),
+                        "location_type": "seed_match",
+                        "state_name": s.get("state"),
+                        "district_name": s.get("district"),
+                        "subdistrict_name": None,
+                        "pincode": None,
+                        "coordinates": [s.get("longitude"), s.get("latitude")] if s.get("longitude") else None,
+                    }
+
     has_exact = any(clean_name.lower() in (s["station_name"] or "").lower() or clean_name.lower() == (s["city"] or "").lower() for s in stations_data)
     
     return {
