@@ -45,10 +45,27 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    try:
-        user = db.users.find_one({"_id": ObjectId(user_id)})
-    except Exception:
-        user = None
+    user = None
+    if db is not None:
+        try:
+            user = db.users.find_one({"_id": ObjectId(user_id)})
+        except Exception:
+            user = None
+    else:
+        from app.api.v1.auth import EPHEMERAL_USERS
+        user = EPHEMERAL_USERS.get(user_id) or EPHEMERAL_USERS.get(payload.get("email", ""))
+        if not user:
+            user = {
+                "_id": user_id,
+                "id": user_id,
+                "name": payload.get("name", "Demo User"),
+                "email": payload.get("email", "user@ingres.gov.in"),
+                "role": payload.get("role", UserRole.USER.value),
+                "status": UserStatus.ACTIVE.value,
+                "preferred_language": "en",
+                "organization": "National Water Informatics Centre (Demo)",
+                "created_at": datetime.now(timezone.utc),
+            }
 
     if not user:
         raise HTTPException(
@@ -69,7 +86,7 @@ def get_current_user(
             detail="Account is deactivated.",
         )
 
-    user["id"] = str(user["_id"])
+    user["id"] = str(user.get("id") or user.get("_id") or user_id)
     return user
 
 def get_current_user_optional(
@@ -108,7 +125,7 @@ def get_current_user_optional(
     if user_status in [UserStatus.SUSPENDED.value, UserStatus.DEACTIVATED.value]:
         return None
 
-    user["id"] = str(user["_id"])
+    user["id"] = str(user.get("id") or user.get("_id") or user_id)
     return user
 
 def require_roles(*allowed_roles: UserRole):
@@ -139,6 +156,8 @@ def log_audit_event(
     details: Optional[dict] = None,
     ip_address: Optional[str] = None,
 ):
+    if db is None:
+        return
     try:
         audit_doc = {
             "user_id": user["id"] if user else None,

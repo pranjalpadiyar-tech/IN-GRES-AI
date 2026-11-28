@@ -27,7 +27,13 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     except (VerifyMismatchError, VerificationError):
         return False
 
-def create_access_token(subject: str, role: str, expires_delta: Optional[timedelta] = None) -> str:
+def create_access_token(
+    subject: str, 
+    role: str, 
+    expires_delta: Optional[timedelta] = None,
+    email: Optional[str] = None,
+    name: Optional[str] = None,
+) -> str:
     """Create a signed JWT access token."""
     now = datetime.now(timezone.utc)
     if expires_delta:
@@ -42,6 +48,10 @@ def create_access_token(subject: str, role: str, expires_delta: Optional[timedel
         "exp": int(expire.timestamp()),
         "type": "access"
     }
+    if email:
+        to_encode["email"] = email
+    if name:
+        to_encode["name"] = name
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
 
