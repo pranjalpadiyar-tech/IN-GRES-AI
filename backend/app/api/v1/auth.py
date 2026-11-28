@@ -40,6 +40,11 @@ def register(
     db = Depends(get_db),
     _ = Depends(rate_limit_auth)
 ):
+    if db is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database service unavailable. Please configure MONGODB_URI in environment.",
+        )
     normalized_email = user_in.email.strip().lower()
     
     # Duplicate email check
@@ -99,6 +104,11 @@ def login(
     db = Depends(get_db),
     _ = Depends(rate_limit_auth)
 ):
+    if db is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database service unavailable. Please configure MONGODB_URI in environment.",
+        )
     normalized_email = login_data.email.strip().lower()
     user = db.users.find_one({"email": normalized_email})
     

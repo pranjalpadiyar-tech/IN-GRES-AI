@@ -72,6 +72,8 @@ def search_locations(
     duplicate name disambiguation, and multi-lingual support.
     """
     clean_q = q.strip()
+    if db is None:
+        return LocationSearchResponse(total=0, query=clean_q, results=[])
     lower_q = clean_q.lower()
     
     query: Dict[str, Any] = {"is_active": True}

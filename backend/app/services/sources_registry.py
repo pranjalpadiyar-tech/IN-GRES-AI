@@ -665,6 +665,10 @@ class SourcesRegistryService:
             results.append(s)
 
         results.sort(key=lambda x: x.get("credibility_tier", 99))
-        return results[:limit]
+        try:
+            int_limit = int(limit)
+        except Exception:
+            int_limit = 50
+        return results[:int_limit]
 
 sources_registry = SourcesRegistryService()

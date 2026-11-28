@@ -26,10 +26,11 @@ async def lifespan(app: FastAPI):
     try:
         db_manager.connect()
         db = get_db()
-        if db.groundwater_data.count_documents({}) == 0:
-            db.groundwater_data.insert_many([s.copy() for s in SEED_STATIONS])
-            logger.info("Seeded initial Central Ground Water Board observation stations.")
-        sources_registry.sync_to_db(db)
+        if db is not None:
+            if db.groundwater_data.count_documents({}) == 0:
+                db.groundwater_data.insert_many([s.copy() for s in SEED_STATIONS])
+                logger.info("Seeded initial Central Ground Water Board observation stations.")
+            sources_registry.sync_to_db(db)
     except Exception as e:
         logger.warning(f"MongoDB connection warning on startup: {e}")
     yield

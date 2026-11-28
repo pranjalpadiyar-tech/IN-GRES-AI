@@ -11,15 +11,16 @@ class DatabaseManager:
 
     def connect(self):
         try:
-            self.client = MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=5000)
+            self.client = MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=1500)
             self.db = self.client[settings.MONGODB_DB_NAME]
             # Verify connectivity
             self.client.admin.command('ping')
             logger.info(f"Connected to MongoDB database: {settings.MONGODB_DB_NAME}")
             self.ensure_indexes()
         except Exception as e:
-            logger.error(f"Failed to connect to MongoDB: {e}")
-            raise e
+            logger.warning(f"Failed to connect to MongoDB: {e}. Graceful offline/in-memory mode active.")
+            self.client = None
+            self.db = None
 
     def close(self):
         if self.client:
@@ -129,8 +130,13 @@ class DatabaseManager:
             logger.warning(f"Error ensuring MongoDB indexes: {e}")
 
 db_manager = DatabaseManager()
+_last_connect_time = 0
 
-def get_db() -> Database:
-    if db_manager.db is None:
+def get_db():
+    global _last_connect_time
+    import time
+    now = time.time()
+    if db_manager.db is None and (now - _last_connect_time > 60):
+        _last_connect_time = now
         db_manager.connect()
     return db_manager.db

@@ -89,11 +89,21 @@ def get_observations(
     if year:
         query["year"] = year
 
-    cursor = db.groundwater_data.find(query).limit(limit)
+    if db is None:
+        docs = [s.copy() for s in SEED_STATIONS]
+        if state:
+            docs = [d for d in docs if state.lower() in d.get("state", "").lower()]
+        if district:
+            docs = [d for d in docs if district.lower() in d.get("district", "").lower()]
+        if city:
+            docs = [d for d in docs if city.lower() in d.get("city", "").lower()]
+        cursor = docs[:limit]
+    else:
+        cursor = db.groundwater_data.find(query).limit(limit)
     observations = []
     for doc in cursor:
         observations.append(GroundwaterObservation(
-            id=str(doc["_id"]),
+            id=str(doc.get("_id", doc.get("station_code", "seed"))),
             station_code=doc.get("station_code") or doc.get("station_id", ""),
             station_id=doc.get("station_id") or doc.get("station_code", ""),
             station_name=doc.get("station_name", ""),
