@@ -22,16 +22,30 @@ from app.models.groundwater import (
 logger = logging.getLogger(__name__)
 
 # Base directories for raw, processed, and reports
-BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
-DATA_DIR = BACKEND_DIR / "data"
-GROUNDWATER_RAW_DIR = DATA_DIR / "groundwater" / "raw"
-GROUNDWATER_PROCESSED_DIR = DATA_DIR / "groundwater" / "processed"
-REPORTS_DIR = DATA_DIR / "reports"
+import tempfile
 
-# Ensure directories exist
-GROUNDWATER_RAW_DIR.mkdir(parents=True, exist_ok=True)
-GROUNDWATER_PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
+
+try:
+    DATA_DIR = BACKEND_DIR / "data"
+    GROUNDWATER_RAW_DIR = DATA_DIR / "groundwater" / "raw"
+    GROUNDWATER_PROCESSED_DIR = DATA_DIR / "groundwater" / "processed"
+    REPORTS_DIR = DATA_DIR / "reports"
+
+    GROUNDWATER_RAW_DIR.mkdir(parents=True, exist_ok=True)
+    GROUNDWATER_PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    DATA_DIR = Path(tempfile.gettempdir()) / "in_gres_ai" / "data"
+    GROUNDWATER_RAW_DIR = DATA_DIR / "groundwater" / "raw"
+    GROUNDWATER_PROCESSED_DIR = DATA_DIR / "groundwater" / "processed"
+    REPORTS_DIR = DATA_DIR / "reports"
+    try:
+        GROUNDWATER_RAW_DIR.mkdir(parents=True, exist_ok=True)
+        GROUNDWATER_PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+        REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
 
 # Curated catalog of authoritative official CGWB & Ministry of Jal Shakti datasets
 OFFICIAL_GROUNDWATER_CATALOG = [
