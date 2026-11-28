@@ -1,0 +1,26 @@
+# Version control and IDE
+.git/
+.vscode/
+
+# Python virtual environment and local data
+backend/.venv/
+.venv/
+backend/data/
+backend/tests/
+.pytest_cache/
+tests/
+__pycache__/
+*.pyc
+*.pyo
+
+# Build artifacts
+frontend/dist/
+dist/
+
+# Logs and local scripts
+*.log
+scratch*
+inspect*
+run_dev.bat
+start.ps1
+docker-compose.yml
